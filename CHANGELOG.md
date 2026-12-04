@@ -2,6 +2,8 @@
 
 ## Non publié
 
+## [1.62.0] — 2026-12-04 — WireGuard, plugin refondu sur la réalité de l'installation
+
 - WireGuard, plugin refondu sur la réalité de l'installation : seul le module complémentaire Home Assistant est surveillé, par son entité « Running » (`entity_id` du service). La page du plugin porte l'adresse de Home Assistant et le jeton. Tout le contrôle Freebox OS est retiré, commande `ohana-agent-authorize-freebox` comprise. Un `wireguard.yaml` déjà installé se charge toujours : ses clés `app_id`, `app_version` et `app_token` sont ignorées. Un service WireGuard activé sans `entity_id` est refusé.
 
 ## [1.61.0] — 2026-12-04 — WireGuard en module complémentaire Home Assistant

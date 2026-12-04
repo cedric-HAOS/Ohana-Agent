@@ -192,8 +192,8 @@ def test_wireguard_example_configuration_is_valid() -> None:
 
     assert configuration.enabled is True
     assert configuration.timeout == 3.0
-    assert configuration.app_id == "fr.ohana.agent"
-    assert configuration.app_token is None
+    assert configuration.home_assistant_url == "http://ha-01.ohana.lan:8123"
+    assert configuration.access_token is None
 
 
 def test_home_assistant_telemetry_example_configuration_is_valid() -> None:

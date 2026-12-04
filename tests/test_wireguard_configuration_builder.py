@@ -1,62 +1,42 @@
-"""Tests for Freebox WireGuard runtime configuration construction."""
+"""Tests for WireGuard runtime configuration construction."""
 
 import pytest
 
 from ohana_agent.configuration.builders import WireGuardConfigurationBuilder
 from ohana_agent.configuration.wireguard import WireGuardPluginConfig
-from ohana_agent.infrastructure import (
-    Endpoint,
-    EndpointType,
-    Infrastructure,
-    Node,
-    Service,
-    ServiceType,
-)
+from ohana_agent.infrastructure import Infrastructure, Node, Service, ServiceType
 
 
-def test_wireguard_builder_uses_freebox_endpoint_and_metadata() -> None:
-    service = Service(
-        name="remote-access",
-        type=ServiceType.WIREGUARD,
-        endpoint=Endpoint(
-            type=EndpointType.IP,
-            address="192.168.1.1",
-            port=443,
-        ),
-        metadata={
-            "scheme": "https",
-            "server_name": "wireguard",
-        },
-    )
+def build(**service):
     infrastructure = Infrastructure(
         name="Ohana",
-        nodes=[Node(name="freebox", services=[service])],
+        nodes=[
+            Node(
+                name="ha-01",
+                services=[
+                    Service(name="wireguard", type=ServiceType.WIREGUARD, **service)
+                ],
+            )
+        ],
     )
-
-    config = WireGuardConfigurationBuilder().build(
+    return WireGuardConfigurationBuilder().build(
         infrastructure,
-        WireGuardPluginConfig(app_token="secret"),
+        WireGuardPluginConfig(home_assistant_url="http://ha:8123/", access_token="s"),
     )
 
-    assert len(config.services) == 1
-    assert config.services[0].name == "remote-access"
-    assert config.services[0].base_url == "https://192.168.1.1:443"
-    assert config.services[0].server_name == "wireguard"
-    assert config.app_token == "secret"
+
+def test_builder_reads_the_entity_and_the_home_assistant_connection() -> None:
+    config = build(metadata={"entity_id": "binary_sensor.wg"})
+
+    assert config.services[0].entity_id == "binary_sensor.wg"
+    assert config.home_assistant_url == "http://ha:8123"
+    assert config.access_token == "s"
 
 
-def test_wireguard_builder_requires_freebox_endpoint() -> None:
-    service = Service(
-        name="remote-access",
-        type=ServiceType.WIREGUARD,
-    )
-    infrastructure = Infrastructure(
-        name="Ohana",
-        nodes=[Node(name="freebox", services=[service])],
-    )
+def test_enabled_service_needs_its_entity() -> None:
+    with pytest.raises(ValueError, match="entity_id"):
+        build()
 
-    with pytest.raises(LookupError, match="Freebox endpoint"):
-        WireGuardConfigurationBuilder().build(
-            infrastructure,
-            WireGuardPluginConfig(),
-        )
+
+def test_disabled_service_without_entity_is_ignored() -> None:
+    assert build(enabled=False).services == []

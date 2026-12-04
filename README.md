@@ -53,7 +53,7 @@ L’inventaire des plugins est fourni par le `PluginManager`. Les plugins DHCP,
 DNS, NTP, MQTT, Présence réseau, Z-Wave, WireGuard, Télémétrie Home Assistant et
 Téléinformation et Synchronisation AdGuard peuvent être activés, reconfigurés et testés sans redémarrer
 l’Agent.
-Les secrets MQTT, Freebox et Home Assistant restent masqués.
+Les secrets MQTT et Home Assistant restent masqués.
 
 Le plugin de sauvegarde prend également en charge INFRA-01 : il archive ses
 configurations et un instantané cohérent de la base Vision, chiffre le flux avec
@@ -605,46 +605,31 @@ publie un message unique et attend de recevoir ce même message. L'observation
 `mqtt.roundtrip` valide ainsi la connexion, l'abonnement, la publication et la
 distribution du message.
 
-## Plugin WireGuard Freebox
+## Plugin WireGuard
 
 ```text
 config/plugins/wireguard.yaml
 ```
 
-Le service de type `wireguard` doit être déclaré sur le nœud Freebox avec son
-adresse locale. L’Agent ouvre une session Freebox OS et contrôle que le serveur
-VPN nommé `wireguard` est démarré. Il n’exécute aucune commande `wg` locale.
+WireGuard est le module complémentaire (add-on) de Home Assistant. L’Agent lit
+son entité « Running » : seul l’état `on` est sain. Il n’exécute aucune commande
+`wg` locale.
 
-Exemple minimal dans `infrastructure.yaml` :
+1. Dans Home Assistant, activer l’entité « Running » du module WireGuard.
+2. Dans le plugin, renseigner l’adresse de Home Assistant et un jeton d’accès
+   longue durée (ou la variable `OHANA_HOME_ASSISTANT_TOKEN`).
+3. Dans l’architecture, déclarer le service avec l’identifiant de l’entité :
 
 ```yaml
-nodes:
-  - id: freebox
-    name: Freebox Pop
-    endpoint:
-      type: ip
-      address: 192.168.1.1
-
 services:
-  - id: wireguard-freebox
-    name: WireGuard Freebox
+  - id: wireguard-ha
+    name: WireGuard
     type: wireguard
-    node: freebox
+    node: ha-01
     enabled: true
+    metadata:
+      entity_id: binary_sensor.wireguard_en_cours_d_execution
 ```
-
-L’autorisation initiale est demandée une seule fois depuis INFRA-01, après
-installation du wheel :
-
-```bash
-sudo /opt/ohana-agent/venv/bin/ohana-agent-authorize-freebox \
-    --url http://192.168.1.1
-```
-
-La commande utilise par défaut
-`/etc/ohana-agent/plugins/wireguard.yaml`. La demande doit ensuite être
-validée sur l’écran de la Freebox. Aucun dépôt source n’est nécessaire sur
-INFRA-01.
 
 ## Plugin Télémétrie Home Assistant
 

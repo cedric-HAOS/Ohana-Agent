@@ -1,31 +1,26 @@
-"""Runtime configuration used by the Freebox WireGuard plugin."""
+"""Runtime configuration used by the WireGuard plugin."""
 
 from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
 class WireGuardServiceConfig:
-    """Configuration for one WireGuard server exposed by a Freebox."""
+    """One WireGuard add-on observed through its Home Assistant entity."""
 
     name: str
-    base_url: str
-    server_name: str = "wireguard"
+    entity_id: str
     enabled: bool = True
     node_id: str | None = None
-    # Set for a WireGuard add-on observed through Home Assistant.
-    entity_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class WireGuardConfig:
-    """Runtime configuration for Freebox WireGuard checks."""
+    """Home Assistant connection and WireGuard services to check."""
 
     services: list[WireGuardServiceConfig] = field(default_factory=list)
-    timeout: float = 3.0
-    retries: int = 1
-    app_id: str = "fr.ohana.agent"
-    app_version: str = "1.8.1"
-    app_token: str | None = None
+    home_assistant_url: str = "http://ha-01.ohana.lan:8123"
     access_token: str | None = None
     access_token_environment_variable: str | None = "OHANA_HOME_ASSISTANT_TOKEN"
+    timeout: float = 3.0
+    retries: int = 1
     verify_tls: bool = False

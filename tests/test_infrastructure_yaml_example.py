@@ -63,8 +63,8 @@ def test_infrastructure_example_yaml_declares_services() -> None:
     assert services_by_id["dhcp-primary"]["node"] == "infra-01"
     assert services_by_id["dns-primary"]["metadata"]["availability_group"] == "dns"
     assert services_by_id["dns-secondary"]["metadata"]["availability_group"] == "dns"
-    assert services_by_id["wireguard-freebox"]["type"] == "wireguard"
-    assert services_by_id["wireguard-freebox"]["node"] == "box-01"
+    assert services_by_id["wireguard-ha"]["type"] == "wireguard"
+    assert services_by_id["wireguard-ha"]["node"] == "ha-01"
     assert (
         services_by_id["home-assistant-telemetry-cuisine"]["type"]
         == "home_assistant_telemetry"

@@ -1,18 +1,16 @@
-"""Result exposed by the Freebox WireGuard check."""
+"""Result exposed by the WireGuard check."""
 
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
 class WireGuardCheckResult:
-    """Result of one Freebox WireGuard server inspection."""
+    """Result of one WireGuard add-on inspection."""
 
     service_name: str
     base_url: str
-    server_name: str
+    entity_id: str
     healthy: bool
     state: str | None = None
-    connection_count: int | None = None
-    authenticated_connection_count: int | None = None
     attempts: int = 1
     error: str | None = None

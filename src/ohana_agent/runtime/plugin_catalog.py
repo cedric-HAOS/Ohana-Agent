@@ -355,28 +355,25 @@ def build_wireguard_tasks(
     interval_seconds: int,
     start_at: datetime,
 ) -> list[Task]:
-    """Build one scheduled inspection per Freebox WireGuard service."""
+    """Build one scheduled inspection per WireGuard service."""
     return [
         Task(
             id=f"wireguard.status:{service.name}",
-            name=f"Inspect Freebox WireGuard service {service.name}",
+            name=f"Inspect WireGuard service {service.name}",
             command="wireguard.status",
             trigger=IntervalTrigger(
                 interval=timedelta(seconds=interval_seconds),
                 start_at=start_at,
             ),
             arguments={
-                "base_url": service.base_url,
-                "server_name": service.server_name,
+                "entity_id": service.entity_id,
                 "service_id": service.name,
-                **({"entity_id": service.entity_id} if service.entity_id else {}),
             },
             metadata={
                 "managed_by": "wireguard",
                 "node_id": service.node_id,
                 "service_id": service.name,
-                "base_url": service.base_url,
-                "server_name": service.server_name,
+                "entity_id": service.entity_id,
             },
         )
         for service in wireguard_config.services
@@ -613,8 +610,6 @@ def test_wireguard_plugin(plugin: WireGuardPlugin) -> ObserverResult:
     service = services[0]
     return plugin.execute(
         service_id=service.name,
-        base_url=service.base_url,
-        server_name=service.server_name,
         entity_id=service.entity_id,
     )
 

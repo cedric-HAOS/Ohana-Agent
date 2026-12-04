@@ -65,7 +65,6 @@ def test_wheel_contains_runtime_modules(
         "ohana_agent/plugins/dhcp/plugin.py",
         "ohana_agent/plugins/zwave/plugin.py",
         "ohana_agent/plugins/wireguard/plugin.py",
-        "ohana_agent/plugins/wireguard/authorize_freebox.py",
         "ohana_agent/plugins/home_assistant_telemetry/plugin.py",
         "ohana_agent/plugins/shelly_telemetry/plugin.py",
         "ohana_agent/plugins/teleinformation/plugin.py",

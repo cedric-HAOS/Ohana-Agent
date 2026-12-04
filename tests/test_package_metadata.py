@@ -83,9 +83,6 @@ def test_package_declares_console_entry_point() -> None:
 
     assert project["scripts"] == {
         "ohana-agent": "ohana_agent.runtime.cli:main",
-        "ohana-agent-authorize-freebox": (
-            "ohana_agent.plugins.wireguard.authorize_freebox:main"
-        ),
         "ohana-agent-dhcp-reload-helper": (
             "ohana_agent.host.dhcp_reload_entrypoint:main"
         ),

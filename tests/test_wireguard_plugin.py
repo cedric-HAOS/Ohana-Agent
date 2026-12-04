@@ -1,4 +1,4 @@
-"""Tests for the Freebox WireGuard observation plugin."""
+"""Tests for the WireGuard observation plugin."""
 
 import pytest
 
@@ -8,87 +8,35 @@ from ohana_agent.plugins.wireguard.result import WireGuardCheckResult
 
 
 class FakeWireGuardCheck:
-    def __init__(self, result: WireGuardCheckResult) -> None:
-        self.result = result
+    def __init__(self) -> None:
         self.calls: list[tuple[object, ...]] = []
 
-    def check(
-        self,
-        service_name: str,
-        base_url: str,
-        *,
-        server_name: str,
-        app_id: str,
-        app_version: str,
-        app_token: str | None,
-        timeout: float,
-        retries: int,
-        verify_tls: bool,
-    ) -> WireGuardCheckResult:
-        self.calls.append(
-            (
-                service_name,
-                base_url,
-                server_name,
-                app_id,
-                app_version,
-                app_token,
-                timeout,
-                retries,
-                verify_tls,
-            )
-        )
-        return self.result
-
-
-def test_wireguard_plugin_returns_observer_result() -> None:
-    check = FakeWireGuardCheck(
-        WireGuardCheckResult(
-            service_name="freebox-wireguard",
-            base_url="http://192.168.1.1",
-            server_name="wireguard",
+    def check(self, service_name, base_url, entity_id, **options):
+        self.calls.append((service_name, base_url, entity_id, options["access_token"]))
+        return WireGuardCheckResult(
+            service_name=service_name,
+            base_url=base_url,
+            entity_id=entity_id,
             healthy=True,
-            state="started",
-            connection_count=1,
+            state="on",
         )
-    )
+
+
+def test_wireguard_plugin_queries_the_configured_home_assistant() -> None:
+    check = FakeWireGuardCheck()
     plugin = WireGuardPlugin(
         check=check,
-        config=WireGuardConfig(
-            timeout=2.0,
-            retries=1,
-            app_token="secret",
-        ),
+        config=WireGuardConfig(home_assistant_url="http://ha:8123", access_token="s"),
     )
 
-    result = plugin.execute(
-        service_id="freebox-wireguard",
-        base_url="http://192.168.1.1",
-        server_name="wireguard",
-    )
+    result = plugin.execute(service_id="wireguard", entity_id="binary_sensor.wg")
 
     assert result.success is True
     assert result.check == "wireguard.status"
-    assert result.metadata["state"] == "started"
-    assert result.metadata["connection_count"] == 1
-    assert check.calls == [
-        (
-            "freebox-wireguard",
-            "http://192.168.1.1",
-            "wireguard",
-            "fr.ohana.agent",
-            "1.8.1",
-            "secret",
-            2.0,
-            1,
-            False,
-        )
-    ]
+    assert result.metadata["state"] == "on"
+    assert check.calls == [("wireguard", "http://ha:8123", "binary_sensor.wg", "s")]
 
 
-def test_wireguard_plugin_requires_freebox_url() -> None:
-    with pytest.raises(ValueError, match="base_url"):
-        WireGuardPlugin().execute(
-            service_id="freebox-wireguard",
-            base_url="",
-        )
+def test_wireguard_plugin_requires_the_running_entity() -> None:
+    with pytest.raises(ValueError, match="entity_id"):
+        WireGuardPlugin().execute(service_id="wireguard")

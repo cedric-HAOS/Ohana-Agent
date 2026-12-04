@@ -2,10 +2,9 @@ enabled: true
 timeout: 3.0
 retries: 1
 interval_seconds: 60
-app_id: fr.ohana.agent
-app_version: 1.9.0
-app_token: null
-# Home Assistant add-on mode (service metadata `entity_id`).
+# Home Assistant hosting the WireGuard add-on. The "Running" entity of the
+# add-on is declared on each WireGuard service (metadata `entity_id`).
+home_assistant_url: http://ha-01.ohana.lan:8123
 access_token: null
 access_token_environment_variable: OHANA_HOME_ASSISTANT_TOKEN
 verify_tls: false

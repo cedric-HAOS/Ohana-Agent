@@ -145,11 +145,6 @@ class PluginAdministrationRepository:
             self._preserve_secret(
                 configuration_payload,
                 current_configuration,
-                field_name="app_token",
-            )
-            self._preserve_secret(
-                configuration_payload,
-                current_configuration,
                 field_name="access_token",
             )
         elif identifier == "power_plug":
@@ -501,10 +496,6 @@ class PluginAdministrationRepository:
                 authentication["password_configured"] = bool(password)
                 authentication["password"] = None
         elif identifier == "wireguard":
-            PluginAdministrationRepository._mask_secret(
-                payload,
-                field_name="app_token",
-            )
             PluginAdministrationRepository._mask_secret(
                 payload,
                 field_name="access_token",

@@ -12,7 +12,7 @@ metadata:
 nodes:
   - id: box-01
     name: BOX-01
-    description: Passerelle Internet et serveur WireGuard Freebox
+    description: Passerelle Internet
     endpoint:
       type: ip
       address: 192.168.1.1
@@ -132,19 +132,17 @@ services:
     enabled: true
     critical: true
 
-  # Activer après l'autorisation Freebox réalisée avec
-  # ohana-agent-authorize-freebox.
-  - id: wireguard-freebox
-    name: WireGuard Freebox
+  # Activer après avoir activé l'entité « Running » du module WireGuard dans
+  # Home Assistant et renseigné le jeton du plugin WireGuard.
+  - id: wireguard-ha
+    name: WireGuard
     type: wireguard
-    node: box-01
-    port: 80
-    implementation: Freebox OS
+    node: ha-01
+    implementation: Module Home Assistant
     enabled: false
     critical: true
     metadata:
-      scheme: http
-      server_name: wireguard
+      entity_id: binary_sensor.wireguard_en_cours_d_execution
 
   # Exemple désactivé : adapter les identifiants d'entités Home Assistant
   # avant activation.

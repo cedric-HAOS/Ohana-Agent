@@ -595,6 +595,16 @@ def _build_incident_repository(
         },
         occurred_at=context.clock.now().astimezone(ZoneInfo("Europe/Paris")),
     )
+    wireguard = context.plugins["wireguard"]
+    repository.reconcile_removed_services(
+        "wireguard",
+        {
+            service.name
+            for service in wireguard.config.services
+            if service.enabled and wireguard.plugin_config.enabled
+        },
+        occurred_at=context.clock.now().astimezone(ZoneInfo("Europe/Paris")),
+    )
     return repository
 
 

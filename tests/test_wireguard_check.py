@@ -1,5 +1,6 @@
 """Tests for Freebox WireGuard server checks."""
 
+from ohana_agent.plugins.home_assistant_telemetry.client import HomeAssistantEntityState
 from ohana_agent.plugins.wireguard.check import WireGuardCheck
 from ohana_agent.plugins.wireguard.client import FreeboxWireGuardResponse
 
@@ -78,3 +79,23 @@ def test_wireguard_check_retries_transient_freebox_failure() -> None:
 
     assert result.healthy is True
     assert result.attempts == 2
+
+
+def test_home_assistant_addon_is_healthy_only_when_running() -> None:
+    class Client:
+        state = "on"
+
+        def query_entity(self, base_url, entity_id, **kwargs):
+            return HomeAssistantEntityState(entity_id, self.state, None)
+
+    client = Client()
+    check = WireGuardCheck(home_assistant=client)
+    arguments = ("wireguard-ha", "http://ha:8123", "binary_sensor.wireguard_running")
+    options = {"access_token_environment_variable": None}
+
+    assert check.check_home_assistant(*arguments, access_token="t", **options).healthy
+    client.state = "off"
+    stopped = check.check_home_assistant(*arguments, access_token="t", **options)
+    assert not stopped.healthy and "not running" in stopped.error
+    missing = check.check_home_assistant(*arguments, access_token=None, **options)
+    assert not missing.healthy and missing.attempts == 0

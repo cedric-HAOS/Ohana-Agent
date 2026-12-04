@@ -150,6 +150,39 @@ class TsunadeIncidentRepository(
                 "zwave.node.alive", removed, occurred_at=occurred_at
             )
 
+    def reconcile_removed_services(
+        self,
+        capability_prefix: str,
+        service_ids: set[str],
+        *,
+        occurred_at: datetime,
+    ) -> list[TsunadeIncident]:
+        """Close active incidents of a plugin whose service is no longer configured.
+
+        A disabled or removed service is never observed again, so nothing would
+        ever resolve its incident. ``capability_prefix`` limits the closure to
+        one plugin family (for example ``wireguard``).
+        """
+        with self._lock:
+            rows = self._connection.execute(
+                """SELECT DISTINCT service_id, capability_id FROM tsunade_incidents
+                WHERE ended_at IS NULL AND (capability_id=? OR capability_id LIKE ?)""",
+                (capability_prefix, f"{capability_prefix}.%"),
+            ).fetchall()
+            resolved: list[TsunadeIncident] = []
+            for capability_id in {row["capability_id"] for row in rows}:
+                removed = {
+                    row["service_id"]
+                    for row in rows
+                    if row["capability_id"] == capability_id
+                } - service_ids
+                resolved.extend(
+                    self._resolve_removed_monitoring(
+                        capability_id, removed, occurred_at=occurred_at
+                    )
+                )
+            return resolved
+
     def resolve_removed_network_devices(
         self, device_ids: set[str], *, occurred_at: datetime
     ) -> list[TsunadeIncident]:

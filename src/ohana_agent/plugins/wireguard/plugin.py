@@ -74,28 +74,44 @@ class WireGuardPlugin(Plugin):
                 "WireGuardPlugin.execute() requires a non-empty 'server_name' argument."
             )
 
+        entity_id = kwargs.get("entity_id")
         started_at = perf_counter()
-        result = self._check.check(
-            service_name.strip(),
-            base_url.strip(),
-            server_name=server_name.strip(),
-            app_id=self.config.app_id,
-            app_version=self.config.app_version,
-            app_token=self.config.app_token,
-            timeout=self.config.timeout,
-            retries=self.config.retries,
-            verify_tls=self.config.verify_tls,
-        )
+        if entity_id:
+            result = self._check.check_home_assistant(
+                service_name.strip(),
+                base_url.strip(),
+                entity_id,
+                access_token=self.config.access_token,
+                access_token_environment_variable=(
+                    self.config.access_token_environment_variable
+                ),
+                timeout=self.config.timeout,
+                retries=self.config.retries,
+                verify_tls=self.config.verify_tls,
+            )
+        else:
+            result = self._check.check(
+                service_name.strip(),
+                base_url.strip(),
+                server_name=server_name.strip(),
+                app_id=self.config.app_id,
+                app_version=self.config.app_version,
+                app_token=self.config.app_token,
+                timeout=self.config.timeout,
+                retries=self.config.retries,
+                verify_tls=self.config.verify_tls,
+            )
         elapsed_ms = (perf_counter() - started_at) * 1000
+        source = "Home Assistant" if entity_id else "Freebox"
         message = (
-            "The Freebox WireGuard server is started"
+            f"The {source} WireGuard server is started"
             + (
                 f" with {result.connection_count} active connection(s)."
                 if result.connection_count is not None
                 else "."
             )
             if result.healthy
-            else result.error or "The Freebox WireGuard server is unavailable."
+            else result.error or f"The {source} WireGuard server is unavailable."
         )
 
         return ObserverResult(
@@ -103,7 +119,7 @@ class WireGuardPlugin(Plugin):
             latency=elapsed_ms,
             message=message,
             check="wireguard.status",
-            description="Check the WireGuard VPN server state through Freebox OS.",
+            description=f"Check the WireGuard VPN server state through {source}.",
             metadata={
                 "service_id": result.service_name,
                 "base_url": result.base_url,

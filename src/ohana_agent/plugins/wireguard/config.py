@@ -12,6 +12,8 @@ class WireGuardServiceConfig:
     server_name: str = "wireguard"
     enabled: bool = True
     node_id: str | None = None
+    # Set for a WireGuard add-on observed through Home Assistant.
+    entity_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,4 +26,6 @@ class WireGuardConfig:
     app_id: str = "fr.ohana.agent"
     app_version: str = "1.8.1"
     app_token: str | None = None
+    access_token: str | None = None
+    access_token_environment_variable: str | None = "OHANA_HOME_ASSISTANT_TOKEN"
     verify_tls: bool = False

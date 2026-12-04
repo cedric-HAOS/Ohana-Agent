@@ -369,6 +369,7 @@ def build_wireguard_tasks(
                 "base_url": service.base_url,
                 "server_name": service.server_name,
                 "service_id": service.name,
+                **({"entity_id": service.entity_id} if service.entity_id else {}),
             },
             metadata={
                 "managed_by": "wireguard",
@@ -614,6 +615,7 @@ def test_wireguard_plugin(plugin: WireGuardPlugin) -> ObserverResult:
         service_id=service.name,
         base_url=service.base_url,
         server_name=service.server_name,
+        entity_id=service.entity_id,
     )
 
 

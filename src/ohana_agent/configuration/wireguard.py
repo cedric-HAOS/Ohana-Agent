@@ -15,6 +15,8 @@ class WireGuardPluginConfig(Config):
     app_id: str = "fr.ohana.agent"
     app_version: str = "1.8.1"
     app_token: str | None = None
+    access_token: str | None = None
+    access_token_environment_variable: str | None = "OHANA_HOME_ASSISTANT_TOKEN"
     verify_tls: bool = False
 
     @field_validator("app_id", "app_version")
@@ -27,7 +29,7 @@ class WireGuardPluginConfig(Config):
 
         return normalized
 
-    @field_validator("app_token")
+    @field_validator("app_token", "access_token", "access_token_environment_variable")
     @classmethod
     def normalize_app_token(cls, value: str | None) -> str | None:
         if value is None:

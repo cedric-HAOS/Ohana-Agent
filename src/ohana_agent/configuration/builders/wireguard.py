@@ -29,6 +29,10 @@ class WireGuardConfigurationBuilder:
             app_id=config.app_id,
             app_version=config.app_version,
             app_token=config.app_token,
+            access_token=config.access_token,
+            access_token_environment_variable=(
+                config.access_token_environment_variable
+            ),
             verify_tls=config.verify_tls,
         )
 
@@ -53,6 +57,15 @@ class WireGuardConfigurationBuilder:
                 f"WireGuard service {service.name!r} has an invalid server_name."
             )
 
+        entity_id = service.metadata.get("entity_id")
+
+        if entity_id is not None and (
+            not isinstance(entity_id, str) or "." not in entity_id.strip()
+        ):
+            raise ValueError(
+                f"WireGuard service {service.name!r} has an invalid entity_id."
+            )
+
         port = service.endpoint.port
         authority = service.endpoint.address
 
@@ -67,6 +80,7 @@ class WireGuardConfigurationBuilder:
             name=service.name,
             base_url=f"{scheme}://{authority}",
             server_name=server_name.strip(),
+            entity_id=entity_id.strip() if entity_id else None,
             enabled=(service.enabled and service.endpoint.enabled),
             node_id=(
                 service.metadata.get("node_id")

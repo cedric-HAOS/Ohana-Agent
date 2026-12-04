@@ -812,3 +812,49 @@ def test_first_observation_of_the_day_triggers_the_purge(tmp_path: Path) -> None
         assert len(ids) == 1
     finally:
         repository._connection.close()
+
+
+def test_reconcile_removed_services_closes_only_the_unconfigured_plugin_service(
+    tmp_path: Path,
+) -> None:
+    repository = TsunadeIncidentRepository(tmp_path / "control.db")
+    started = datetime(2026, 12, 4, 9, tzinfo=UTC)
+    fault = Observation(
+        node="router-01",
+        service="wireguard-freebox",
+        capability="wireguard.status",
+        status=ObservationStatus.DEGRADED,
+        success=False,
+        message="Etat anormal.",
+        source="wireguard.status",
+        id=uuid4(),
+        timestamp=started,
+    )
+    try:
+        removed = repository.process(fault)
+        dns = repository.process(
+            replace(fault, id=uuid4(), service="dns-primary", capability="dns.resolve")
+        )
+        assert removed is not None and dns is not None
+
+        kept = repository.reconcile_removed_services(
+            "wireguard",
+            {"wireguard-freebox"},
+            occurred_at=started + timedelta(days=1),
+        )
+        assert kept == []
+
+        closed = repository.reconcile_removed_services(
+            "wireguard", set(), occurred_at=started + timedelta(days=2)
+        )
+
+        assert [item.incident_id for item in closed] == [removed.incident_id]
+        assert repository.get(dns.incident_id).state == "active"
+        assert (
+            repository.reconcile_removed_services(
+                "wireguard", set(), occurred_at=started + timedelta(days=3)
+            )
+            == []
+        )
+    finally:
+        repository.close()

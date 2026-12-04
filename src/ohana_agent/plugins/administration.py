@@ -147,6 +147,11 @@ class PluginAdministrationRepository:
                 current_configuration,
                 field_name="app_token",
             )
+            self._preserve_secret(
+                configuration_payload,
+                current_configuration,
+                field_name="access_token",
+            )
         elif identifier == "power_plug":
             self._preserve_secret(
                 configuration_payload,
@@ -499,6 +504,10 @@ class PluginAdministrationRepository:
             PluginAdministrationRepository._mask_secret(
                 payload,
                 field_name="app_token",
+            )
+            PluginAdministrationRepository._mask_secret(
+                payload,
+                field_name="access_token",
             )
         elif identifier == "power_plug":
             PluginAdministrationRepository._mask_secret(

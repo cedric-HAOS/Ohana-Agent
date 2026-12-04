@@ -2,6 +2,8 @@
 
 ## Non publié
 
+## [1.61.0] — 2026-12-04 — WireGuard en module complémentaire Home Assistant
+
 - WireGuard en module complémentaire Home Assistant : un service WireGuard qui déclare `entity_id` est surveillé par l'entité « Running » du module (seul `on` est sain), avec le jeton Home Assistant (`access_token`, ou la variable `OHANA_HOME_ASSISTANT_TOKEN`), masqué par l'administration. Sans `entity_id`, la Freebox est interrogée comme avant.
 - Incidents Tsunade, serveur WireGuard retiré ou désactivé : son incident est clos au démarrage de l'Agent. N'étant plus observé, il restait actif indéfiniment.
 

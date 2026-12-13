@@ -642,6 +642,10 @@ def _administration_routes(
                 _call(partial(service.request_system_update, "upgrade")),
             ),
             _route(
+                "/v1/system/updates/reboot",
+                _call(partial(service.request_system_update, "reboot")),
+            ),
+            _route(
                 "/v1/backups/archives/verify",
                 _call_with_body(service.request_archive_check),
             ),
@@ -796,6 +800,7 @@ def _companion_listener_routes(
             _route("/v1/incidents/{incident_id}/diagnose", _companion_diagnosis),
             _route("/v1/system/updates/refresh", _companion_system_update("refresh")),
             _route("/v1/system/updates/apply", _companion_system_update("upgrade")),
+            _route("/v1/system/updates/reboot", _companion_system_update("reboot")),
             _route(
                 "/v1/incidents/requests/{request_id}/response",
                 _respond_companion_request,

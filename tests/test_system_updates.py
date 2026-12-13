@@ -183,11 +183,17 @@ def test_service_reports_an_unavailable_reader(tmp_path):
 BOOT = 5_000.0  # monotonic seconds at the time of the test
 
 
-def _requester(tmp_path: Path, shows: dict[str, dict[str, str]], *, installed=True):
+def _requester(
+    tmp_path: Path, shows: dict[str, dict[str, str]], *, installed=True, reboot=True
+):
     systemd = tmp_path / "systemd"
     systemd.mkdir()
     if installed:
-        for stem in ("system-refresh", "system-upgrade"):
+        for stem in (
+            "system-refresh",
+            "system-upgrade",
+            *(("system-reboot",) if reboot else ()),
+        ):
             (systemd / f"ohana-{stem}.path").write_text("", encoding="utf-8")
     systemctl = tmp_path / "systemctl"
     systemctl.write_text("", encoding="utf-8")
@@ -390,3 +396,92 @@ def test_service_keeps_the_last_list_while_apt_runs_then_rereads(tmp_path):
     helper["upgrade"] = {"state": "succeeded"}
     service.read_system_updates()
     assert len(reads) == 2  # expired by the request, read again once apt is done
+
+
+def test_reboot_helper_is_reported_and_requested_apart(tmp_path):
+    requester = _requester(
+        tmp_path,
+        {
+            "ohana-system-refresh.service": NEVER,
+            "ohana-system-upgrade.service": NEVER,
+            "ohana-system-reboot.service": NEVER,
+        },
+    )
+
+    assert requester.status()["reboot_installed"] is True
+    assert requester.status()["reboot"]["state"] == "never"
+    assert requester.request("reboot") == {
+        "started": True,
+        "busy": False,
+        "action": "reboot",
+    }
+    assert [path.name for path in (tmp_path / "run").iterdir()] == [
+        "system-reboot.request"
+    ]
+
+
+def test_reboot_is_refused_without_its_helper_but_apt_actions_still_work(tmp_path):
+    requester = _requester(
+        tmp_path,
+        {"ohana-system-refresh.service": NEVER, "ohana-system-upgrade.service": NEVER},
+        reboot=False,
+    )
+
+    status = requester.status()
+    assert status["installed"] is True
+    assert status["reboot_installed"] is False
+    assert "reboot" not in status
+    with pytest.raises(RuntimeError, match="redémarrage"):
+        requester.request("reboot")
+    assert requester.request("refresh")["started"] is True
+
+
+def test_reboot_waits_for_a_running_upgrade_and_blocks_a_second_request(tmp_path):
+    shows = {
+        "ohana-system-refresh.service": NEVER,
+        "ohana-system-upgrade.service": RUNNING,
+        "ohana-system-reboot.service": NEVER,
+    }
+    assert _requester(tmp_path, shows).request("reboot")["busy"] is True
+
+    shows.update(
+        {"ohana-system-upgrade.service": NEVER, "ohana-system-reboot.service": RUNNING}
+    )
+    other = tmp_path / "other"
+    other.mkdir()
+    assert _requester(other, shows).request("refresh")["busy"] is True
+
+
+def test_service_restarts_only_when_the_system_says_it_is_required(tmp_path):
+    from ohana_agent.api.service import AdministrationService
+    from ohana_agent.infrastructure.repository import (
+        InfrastructureConfigurationRepository,
+    )
+
+    requested = []
+
+    class Requester:
+        def status(self):
+            return {"installed": True, "reboot_installed": True}
+
+        def request(self, action):
+            requested.append(action)
+            return {"started": True, "busy": False, "action": action}
+
+    state = {"reboot_required": False, "lists_stale": False, "pending_count": 0}
+    service = AdministrationService(
+        infrastructure_repository=InfrastructureConfigurationRepository(
+            tmp_path / "infrastructure.yaml"
+        ),
+        system_updates_reader=lambda: dict(state),
+        system_update_requester=Requester(),
+    )
+
+    assert "system.updates.reboot" in service.capabilities().operations
+    with pytest.raises(ValueError, match="Aucun redémarrage"):
+        service.request_system_update("reboot")
+    assert requested == []
+    state.update(reboot_required=True)
+    service._system_updates_cache = None
+    assert service.request_system_update("reboot")["action"] == "reboot"
+    assert requested == ["reboot"]

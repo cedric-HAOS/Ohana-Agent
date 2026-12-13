@@ -359,7 +359,13 @@ class AdministrationService(
         if self.system_updates_reader is not None:
             operations.append("system.updates.read")
             if self.system_update_requester is not None:
-                operations.extend(["system.updates.refresh", "system.updates.apply"])
+                operations.extend(
+                    [
+                        "system.updates.refresh",
+                        "system.updates.apply",
+                        "system.updates.reboot",
+                    ]
+                )
         if self.preventive_monitor is not None:
             operations.extend(
                 [

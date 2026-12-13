@@ -467,6 +467,28 @@ def test_companion_reads_and_requests_the_system_update_through_fixed_routes(
         assert (refreshed["action"], applied["action"]) == ("refresh", "upgrade")
         assert requested == ["refresh", "upgrade"]
 
+        # A restart is refused while the host does not ask for one, then goes
+        # through the same fixed helper once it does.
+        with pytest.raises(HTTPError) as not_needed:
+            _companion_request(
+                server,
+                "/v1/system/updates/reboot",
+                method="POST",
+                payload={},
+                **session,
+            )
+        assert not_needed.value.code == 422
+        assert requested == ["refresh", "upgrade"]
+        state.update(reboot_required=True)
+        service._system_updates_cache = None
+        restarted = _companion_request(
+            server, "/v1/system/updates/reboot", method="POST", payload={}, **session
+        )
+        assert restarted["action"] == "reboot"
+        requested.pop()
+        state.update(reboot_required=False)
+        service._system_updates_cache = None
+
         # The same guards as from Vision, and no other system route.
         state.update(lists_stale=True)
         service._system_updates_cache = None

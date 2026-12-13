@@ -253,14 +253,20 @@ UPDATE_ACTIONS = {
     "refresh": ("ohana-system-refresh.service", "system-refresh"),
     "upgrade": ("ohana-system-upgrade.service", "system-upgrade"),
 }
+# The restart helper is provisioned apart: an Installer older than the button
+# leaves refresh and upgrade usable and simply offers no restart.
+REBOOT_ACTION = "reboot"
+REBOOT_HELPER = ("ohana-system-reboot.service", "system-reboot")
+HELPER_ACTIONS = {**UPDATE_ACTIONS, REBOOT_ACTION: REBOOT_HELPER}
 
 
 class SystemUpdateRequester:
-    """Ask the restricted Installer helpers to refresh or upgrade the packages.
+    """Ask the restricted Installer helpers to refresh, upgrade or restart.
 
-    The Agent never runs apt: it writes a request that a systemd path unit
-    turns into one ``oneshot`` root service whose command is fixed. The request
-    content grants nothing, so it cannot choose the action or add an argument.
+    The Agent never runs apt nor restarts the machine: it writes a request that
+    a systemd path unit turns into one ``oneshot`` root service whose command is
+    fixed. The request content grants nothing, so it cannot choose the action or
+    add an argument.
     """
 
     def __init__(
@@ -288,6 +294,13 @@ class SystemUpdateRequester:
                 for _service, stem in UPDATE_ACTIONS.values()
             )
             and self.systemctl_path.is_file()
+        )
+
+    def reboot_installed(self) -> bool:
+        """Whether the Installer also provisioned the restart helper."""
+        return (
+            self.installed()
+            and (self.systemd_directory / f"ohana-{REBOOT_HELPER[1]}.path").is_file()
         )
 
     def _show(self, service: str) -> dict[str, str]:
@@ -325,8 +338,12 @@ class SystemUpdateRequester:
         """Per action: never run, running, succeeded or failed (and when)."""
         if not self.installed():
             return {"installed": False}
-        report: dict[str, Any] = {"installed": True}
-        for action, (service, _stem) in UPDATE_ACTIONS.items():
+        report: dict[str, Any] = {
+            "installed": True,
+            "reboot_installed": self.reboot_installed(),
+        }
+        actions = HELPER_ACTIONS if report["reboot_installed"] else UPDATE_ACTIONS
+        for action, (service, _stem) in actions.items():
             values = self._show(service)
             active = values.get("ActiveState", "")
             started = self._wall_time(values.get("ExecMainStartTimestampMonotonic"))
@@ -350,7 +367,7 @@ class SystemUpdateRequester:
 
     def request(self, action: str) -> dict[str, Any]:
         """Write the request for one action unless a helper is already running."""
-        if action not in UPDATE_ACTIONS:
+        if action not in HELPER_ACTIONS:
             raise ValueError(f"unknown system update action: {action}")
         status = self.status()
         if not status["installed"]:
@@ -358,11 +375,21 @@ class SystemUpdateRequester:
                 "Les assistants de mise à jour système ne sont pas installés ; "
                 "relancer Ohana-Installer sur cet hôte"
             )
-        # apt takes one lock: a second request would only fail on it.
-        if any(status[name]["state"] == "running" for name in UPDATE_ACTIONS):
+        if action == REBOOT_ACTION and not status["reboot_installed"]:
+            raise RuntimeError(
+                "L'assistant de redémarrage n'est pas installé ; "
+                "relancer Ohana-Installer sur cet hôte"
+            )
+        # apt takes one lock: a second request would only fail on it. A restart
+        # already under way must not be asked twice either.
+        if any(
+            status[name]["state"] == "running"
+            for name in HELPER_ACTIONS
+            if name in status
+        ):
             return {"started": False, "busy": True, "action": action}
         self._write_request(
-            self.request_directory / f"{UPDATE_ACTIONS[action][1]}.request"
+            self.request_directory / f"{HELPER_ACTIONS[action][1]}.request"
         )
         return {"started": True, "busy": False, "action": action}
 

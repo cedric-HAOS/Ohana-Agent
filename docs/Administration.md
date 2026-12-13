@@ -97,8 +97,9 @@ limité, activé par Installer sur le port `8767`, expose seulement :
 - la réponse à une demande Tsunade ;
 - l’enregistrement ou la désactivation du jeton APNs de l’iPhone ;
 - l’état des mises à jour du système de l’hôte de l’Agent
-  (`GET /v1/system/updates`) et les deux demandes `POST
-  /v1/system/updates/refresh` et `/v1/system/updates/apply`.
+  (`GET /v1/system/updates`) et les trois demandes `POST
+  /v1/system/updates/refresh`, `/v1/system/updates/apply` et
+  `/v1/system/updates/reboot`.
 
 L’association produit un code et l’empreinte courte de l’autorité TLS. Ces deux
 valeurs doivent être identiques dans Shizune et dans Vision avant autorisation.
@@ -119,7 +120,11 @@ que des compteurs, des dates et l’avancement (la liste des paquets reste dans
 Vision) ; une demande n’accepte aucun paramètre et passe par les mêmes
 assistants root de l’Installer que depuis Vision, avec les mêmes refus (listes
 périmées, rien en attente, assistant déjà en cours). Le compagnon ne choisit ni
-paquet ni option, et la machine n’est jamais redémarrée.
+paquet ni option. La machine ne redémarre que sur la demande confirmée du
+propriétaire, depuis Vision ou Shizune, et seulement tant que le système dit
+qu’un redémarrage est requis : l’Agent refuse la demande dans tout autre cas.
+L’assistant `ohana-system-reboot` de l’Installer n’a qu’une commande fixe
+(`systemctl reboot`) ; sans lui, le bouton n’est pas proposé.
 
 Les notifications iOS sont envoyées directement par Agent à APNs en HTTP/2 ;
 elles ne passent ni par Home Assistant ni par MQTT. Le canal reste facultatif :

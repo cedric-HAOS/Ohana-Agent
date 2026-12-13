@@ -128,10 +128,10 @@ class CompanionServiceMixin:
     def request_companion_system_update(
         self, action: str, companion_id: str | None
     ) -> object:
-        """A paired companion asks for the fixed refresh or upgrade helper.
+        """A paired companion asks for the fixed refresh, upgrade or restart helper.
 
         Same refusals as from Vision: the companion chooses neither a package
-        nor an option, and the machine is never restarted.
+        nor an option, and a restart is refused unless one is required.
         """
         result = self.request_system_update(action)
         LOGGER.info(

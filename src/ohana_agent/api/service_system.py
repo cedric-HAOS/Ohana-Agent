@@ -46,7 +46,7 @@ class SystemServiceMixin:
         # keep the last answer and let the helper's progress speak.
         running = helper is not None and any(
             helper.get(action, {}).get("state") == "running"
-            for action in ("refresh", "upgrade")
+            for action in ("refresh", "upgrade", "reboot")
         )
         cached = self._system_updates_cache
         if cached is None or (not running and time.monotonic() - cached[0] >= 120):
@@ -58,10 +58,15 @@ class SystemServiceMixin:
         """Ask the Installer helper to refresh the lists or apply the upgrade.
 
         Nothing is installed without the owner's click in Vision, apt only
-        changes packages already installed, and the machine is never restarted.
+        changes packages already installed, and the machine restarts only when
+        the owner asked for it with the restart button.
         """
         if self.system_updates_reader is None or self.system_update_requester is None:
             raise LookupError("La mise à jour système est indisponible")
+        if action == "reboot":
+            # Only what the owner saw on the button can be restarted for.
+            if not self.read_system_updates().get("reboot_required"):
+                raise ValueError("Aucun redémarrage n'est requis")
         if action == "upgrade":
             # The page the owner clicked on shows this same reading: re-running apt
             # here would be slow on the Pi and could outlast Vision's timeout.
@@ -74,6 +79,9 @@ class SystemServiceMixin:
             if not state["pending_count"]:
                 raise ValueError("Aucune mise à jour n'est en attente")
         result = self.system_update_requester.request(action)
+        if action == "reboot":
+            LOGGER.warning("Restart of the host requested: %s", result)
+            return result
         # The pending list is stale once apt ran: expire it, keep it for display.
         if self._system_updates_cache is not None:
             self._system_updates_cache = (

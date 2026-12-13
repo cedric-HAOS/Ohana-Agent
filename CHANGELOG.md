@@ -2,6 +2,10 @@
 
 ## Non publié
 
+## [1.63.0] — 2026-12-13 — Redémarrage d'INFRA-01 sur demande
+
+- Redémarrage d'INFRA-01 sur demande : `POST /v1/system/updates/reboot` (administration et compagnon, sans paramètre) demande à l'assistant root `ohana-system-reboot` de l'Installer de redémarrer la machine. L'Agent refuse la demande tant que le système ne signale pas de redémarrage requis, et tant qu'une opération apt ou un redémarrage est en cours. L'état de l'assistant (`reboot_installed`, `helper.reboot`) est publié ; sans lui, actualisation et mise à jour continuent de fonctionner. Nécessite Ohana-Installer à jour sur INFRA-01.
+
 ## [1.62.0] — 2026-12-04 — WireGuard, plugin refondu sur la réalité de l'installation
 
 - WireGuard, plugin refondu sur la réalité de l'installation : seul le module complémentaire Home Assistant est surveillé, par son entité « Running » (`entity_id` du service). La page du plugin porte l'adresse de Home Assistant et le jeton. Tout le contrôle Freebox OS est retiré, commande `ohana-agent-authorize-freebox` comprise. Un `wireguard.yaml` déjà installé se charge toujours : ses clés `app_id`, `app_version` et `app_token` sont ignorées. Un service WireGuard activé sans `entity_id` est refusé.

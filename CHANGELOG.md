@@ -2,6 +2,8 @@
 
 ## Non publié
 
+## [1.64.0] — 2026-12-23 — Sécurité
+
 - Sécurité : `cryptography` passe de la version 46 à la version 51. L'ancienne version contenait des failles publiées, corrigées depuis.
 - Entretien : le code jamais branché est retiré (`recovery`, `persistence`, `observation/health`, l'essentiel de `core`, l'ancien plugin Shelly). L'ancien fichier `shelly-telemetry.yaml` reste accepté.
 - Entretien : l'assemblage de l'Agent est découpé en fonctions plus courtes, sans changement de comportement.

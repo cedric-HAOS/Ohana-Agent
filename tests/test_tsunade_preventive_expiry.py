@@ -265,6 +265,21 @@ def test_a_certificate_file_is_read_for_its_expiry(tmp_path):
     assert abs((read - expires).total_seconds()) < 2
 
 
+def test_vision_certificate_is_watched_once_it_exists(tmp_path, monkeypatch):
+    from ohana_agent.configuration.administration import AdministrationConfig
+    from ohana_agent.runtime import administration_bootstrap as bootstrap
+
+    path = tmp_path / "vision.crt"
+    monkeypatch.setattr(bootstrap, "VISION_CERTIFICATE", path)
+
+    def watched() -> dict:
+        return dict(bootstrap._expiry_certificates(AdministrationConfig()))
+
+    assert "Ohana-Vision" not in watched()
+    expires = _self_signed(path, days=825)
+    assert abs((watched()["Ohana-Vision"]() - expires).total_seconds()) < 2
+
+
 def test_the_sampler_keeps_each_source_and_survives_a_failing_one():
     recorded: list[tuple[str, str, dict]] = []
 

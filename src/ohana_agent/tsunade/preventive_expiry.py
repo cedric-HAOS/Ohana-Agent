@@ -66,7 +66,7 @@ RULES: tuple[dict[str, str], ...] = (
         "rule": (
             f"Certificat d'un service local expirant sous {CERTIFICATE_WATCH_DAYS} "
             f"jours (urgent sous {CERTIFICATE_URGENT_DAYS} jours ou expiré) : "
-            "Ohana-Bank, listeners de l'Agent et leur autorité locale."
+            "Ohana-Bank, Ohana-Vision, listeners de l'Agent et leur autorité locale."
         ),
     },
     {

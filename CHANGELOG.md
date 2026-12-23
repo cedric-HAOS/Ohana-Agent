@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- Certificats surveillés : celui de Vision s'ajoute à la règle préventive (à surveiller sous 30 jours, urgent sous 7 jours) dès que HTTPS y est activé.
 - Envoi des observations à Vision : une connexion coupée pendant l'attente de la réponse arrêtait le fil d'envoi jusqu'au redémarrage de l'Agent. Elle compte désormais comme une panne passagère, et une erreur imprévue (base verrouillée, disque plein) ne coûte plus qu'une passe. Le même défaut est corrigé pour l'instantané d'infrastructure.
 - Envoi des observations à Vision : une observation refusée pour son contenu (HTTP 400, 413 ou 422) est abandonnée avec un avertissement au journal, au lieu d'être renvoyée sans fin en bloquant toutes les suivantes. Une observation impossible à encoder en JSON ne bloque plus non plus son lot.
 - Sauvegardes Home Assistant, rangement à plat : les archives sont publiées dans `Backups/<cible>/`, sans sous-dossiers année et mois. Les archives déjà rangées par mois restent vérifiées et comptées par la rotation. Après chaque sauvegarde, les dossiers vides de la cible sont supprimés (sans effet sur le résultat de la sauvegarde s'ils résistent). INFRA-01 garde un dossier par sauvegarde.

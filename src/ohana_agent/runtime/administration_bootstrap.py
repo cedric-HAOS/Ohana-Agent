@@ -409,12 +409,14 @@ def _start_home_assistant_availability(
 
 # Ohana-Bank's own certificate, read through the local nginx (no file access).
 BANK_TLS_PROBE = ("Ohana-Bank", "127.0.0.1", 443, "bank.ohana.lan")
+# Only there once `ohana vision-access` has put Vision in HTTPS.
+VISION_CERTIFICATE = Path("/etc/ohana-vision/tls/vision.crt")
 
 
 def _expiry_certificates(
     administration_config: AdministrationConfig,
 ) -> list[tuple[str, Callable[[], datetime]]]:
-    """What can expire: the Bank certificate and the Agent's own TLS files."""
+    """What can expire: Bank's and Vision's certificates, the Agent's TLS files."""
     label, host, port, server_name = BANK_TLS_PROBE
     certificates: list[tuple[str, Callable[[], datetime]]] = [
         (label, lambda: probe_certificate(host, port, server_name))
@@ -433,6 +435,8 @@ def _expiry_certificates(
             continue
         files.setdefault(listener.certificate_file, f"{name} (certificat)")
         files.setdefault(listener.ca_certificate_file, "Autorité locale Ohana (CA)")
+    if VISION_CERTIFICATE.is_file():
+        files.setdefault(VISION_CERTIFICATE, "Ohana-Vision")
     for path, name in files.items():
         certificates.append((name, partial(read_certificate_file, path)))
     return certificates

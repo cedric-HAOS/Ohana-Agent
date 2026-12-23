@@ -2,6 +2,8 @@
 
 ## Non publié
 
+## [1.64.1] — 2026-12-23 — Vision redémarrée seule (par exemple par `ohana vision-access`)
+
 - Vision redémarrée seule (par exemple par `ohana vision-access`) : l'Agent lui renvoie l'infrastructure dès qu'elle répond de nouveau. Vision ne la garde qu'en mémoire et affichait une maison vide jusqu'au renvoi périodique, cinq minutes au plus tard.
 
 ## [1.64.0] — 2026-12-23 — Sécurité

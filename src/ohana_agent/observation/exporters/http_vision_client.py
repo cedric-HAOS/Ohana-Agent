@@ -2,11 +2,19 @@
 
 import json
 from dataclasses import dataclass
+from http.client import HTTPException
 from typing import Any, Literal
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from ohana_agent.observation.exporters.vision_client_error import VisionClientError
+from ohana_agent.observation.exporters.vision_client_error import (
+    VisionClientError,
+    VisionRejectedError,
+)
+
+# The payload itself is refused. Other 4xx (wrong URL, proxy) are not about one
+# observation: they stay retryable.
+_REJECTED_STATUSES = frozenset({400, 413, 422})
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +95,12 @@ class HttpVisionClient:
         except HTTPError as error:
             response_body = self._read_error_body(error)
 
-            raise VisionClientError(
+            error_type = (
+                VisionRejectedError
+                if error.code in _REJECTED_STATUSES
+                else VisionClientError
+            )
+            raise error_type(
                 self._build_http_error_message(
                     payload_name=payload_name,
                     status_code=error.code,
@@ -103,6 +116,14 @@ class HttpVisionClient:
         except TimeoutError as error:
             raise VisionClientError(
                 f"Timed out while sending the {payload_name} to Ohana-Vision at {url}."
+            ) from error
+
+        except (OSError, HTTPException) as error:
+            # urlopen only wraps connection failures: a connection cut while
+            # waiting for the response arrives here (RemoteDisconnected, reset).
+            raise VisionClientError(
+                f"Connection to Ohana-Vision at {url} was interrupted: "
+                f"{error or error.__class__.__name__}"
             ) from error
 
         if status_code != expected_status:
@@ -141,7 +162,7 @@ class HttpVisionClient:
                 "utf-8",
                 errors="replace",
             )
-        except OSError:
+        except (OSError, HTTPException):
             return ""
 
     @staticmethod

@@ -9,7 +9,10 @@ from threading import Event, Lock, Thread
 from typing import Any
 
 from ohana_agent.observation.exporters.vision_client import VisionClient
-from ohana_agent.observation.exporters.vision_client_error import VisionClientError
+from ohana_agent.observation.exporters.vision_client_error import (
+    VisionClientError,
+    VisionRejectedError,
+)
 from ohana_agent.observation.exporters.vision_observation_outbox import (
     VisionObservationOutbox,
 )
@@ -46,6 +49,8 @@ class DurableVisionClient:
         self._incoming_lock = Lock()
         # One warning per outage: Katsuyu counts every line of the journal.
         self._failed_attempts = 0
+        # Consecutive observations refused by Vision, same journal rule.
+        self._rejected = 0
 
     @property
     def pending_count(self) -> int:
@@ -102,6 +107,18 @@ class DurableVisionClient:
 
                 try:
                     self.client.send_observation(entry.payload)
+                except VisionRejectedError as error:
+                    # Resending it would block every following observation.
+                    self.outbox.discard(entry.observation_id)
+                    self._note_recovery()
+                    self._rejected += 1
+                    LOGGER.log(
+                        logging.WARNING if self._rejected == 1 else logging.DEBUG,
+                        "Observation %s dropped, refused by Ohana-Vision: %s",
+                        entry.observation_id,
+                        error,
+                    )
+                    continue
                 except VisionClientError as error:
                     self.outbox.mark_failed(entry.observation_id, str(error))
                     self._failed_attempts += 1
@@ -117,16 +134,27 @@ class DurableVisionClient:
 
                 self.outbox.mark_delivered(entry.observation_id)
                 delivered += 1
-                if self._failed_attempts:
-                    LOGGER.info(
-                        "Delivery to Ohana-Vision restored after %d failed attempt(s).",
-                        self._failed_attempts,
+                self._note_recovery()
+                if self._rejected > 1:
+                    LOGGER.warning(
+                        "Ohana-Vision refused %d observations in a row; "
+                        "they were dropped.",
+                        self._rejected,
                     )
-                    self._failed_attempts = 0
+                self._rejected = 0
 
         if (delivered or drained) and self.on_progress is not None:
             self.on_progress()
         return delivered
+
+    def _note_recovery(self) -> None:
+        """Vision answered: leave the outage pace and say so once."""
+        if self._failed_attempts:
+            LOGGER.info(
+                "Delivery to Ohana-Vision restored after %d failed attempt(s).",
+                self._failed_attempts,
+            )
+            self._failed_attempts = 0
 
     def _persist_incoming(self) -> None:
         with self._incoming_lock:
@@ -144,5 +172,17 @@ class DurableVisionClient:
             else:
                 self._wake_event.wait(self.retry_seconds)
             self._wake_event.clear()
-            if not self._stop_event.is_set():
+            if self._stop_event.is_set():
+                return
+            try:
                 self.flush()
+            except Exception:
+                # Nothing restarts this thread: an unexpected failure (locked or
+                # full database) must cost one pass, not every later delivery.
+                self._failed_attempts += 1
+                LOGGER.log(
+                    logging.ERROR if self._failed_attempts == 1 else logging.DEBUG,
+                    "Vision delivery pass failed; retrying in %.0f s",
+                    self.retry_seconds,
+                    exc_info=True,
+                )

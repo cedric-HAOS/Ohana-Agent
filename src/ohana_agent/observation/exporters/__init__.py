@@ -6,7 +6,10 @@ from ohana_agent.observation.exporters.in_memory_observation_exporter import (
     InMemoryObservationExporter,
 )
 from ohana_agent.observation.exporters.vision_client import VisionClient
-from ohana_agent.observation.exporters.vision_client_error import VisionClientError
+from ohana_agent.observation.exporters.vision_client_error import (
+    VisionClientError,
+    VisionRejectedError,
+)
 from ohana_agent.observation.exporters.vision_infrastructure_mapper import (
     VisionInfrastructureMapper,
 )
@@ -27,6 +30,7 @@ __all__ = [
     "InMemoryObservationExporter",
     "VisionClient",
     "VisionClientError",
+    "VisionRejectedError",
     "VisionInfrastructureMapper",
     "VisionObservationExporter",
     "VisionObservationMapper",

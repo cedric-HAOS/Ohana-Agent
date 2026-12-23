@@ -73,15 +73,25 @@ class VisionObservationOutbox:
                 raise ValueError(
                     "Vision observation payload must contain observation_id."
                 )
+            try:
+                payload_json = json.dumps(
+                    payload,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                    sort_keys=True,
+                )
+            except (TypeError, ValueError) as error:
+                # Raising would keep the whole batch out of the outbox forever.
+                LOGGER.error(
+                    "Observation %s dropped, not encodable as JSON: %s",
+                    observation_id,
+                    error,
+                )
+                continue
             rows.append(
                 (
                     observation_id,
-                    json.dumps(
-                        payload,
-                        ensure_ascii=False,
-                        separators=(",", ":"),
-                        sort_keys=True,
-                    ),
+                    payload_json,
                     datetime.now(UTC).isoformat(),
                 )
             )
@@ -147,6 +157,10 @@ class VisionObservationOutbox:
 
     def mark_delivered(self, observation_id: str) -> None:
         """Remove one successfully delivered observation."""
+        self.discard(observation_id)
+
+    def discard(self, observation_id: str) -> None:
+        """Remove one observation that must not be sent again."""
         with self._lock:
             self._connection.execute(
                 "DELETE FROM observation_outbox WHERE observation_id = ?",

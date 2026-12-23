@@ -1,4 +1,5 @@
 import json
+import socket
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,6 +12,7 @@ from ohana_agent.observation.exporters import (
     HttpVisionClient,
     VisionClient,
     VisionClientError,
+    VisionRejectedError,
 )
 
 
@@ -351,3 +353,38 @@ def test_http_client_rejects_non_json_infrastructure_payload() -> None:
         match=("infrastructure snapshot payload cannot be encoded as JSON"),
     ):
         client.send_infrastructure(payload)
+
+
+@pytest.mark.parametrize(
+    ("status", "rejected"),
+    [(400, True), (413, True), (422, True), (404, False), (500, False), (503, False)],
+)
+def test_only_a_refused_payload_is_final(status: int, rejected: bool) -> None:
+    with run_test_server(response_status=status) as server_url:
+        client = HttpVisionClient(observation_url=f"{server_url}/api/observations")
+
+        with pytest.raises(VisionClientError) as error:
+            client.send_observation(build_payload())
+
+    assert isinstance(error.value, VisionRejectedError) is rejected
+
+
+@pytest.mark.parametrize("method", ["send_observation", "send_infrastructure"])
+def test_connection_cut_before_the_response_is_a_client_error(method: str) -> None:
+    listener = socket.create_server(("127.0.0.1", 0))
+
+    def cut() -> None:
+        connection, _ = listener.accept()
+        with connection:
+            connection.recv(65536)
+
+    thread = Thread(target=cut, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{listener.getsockname()[1]}/api"
+    client = HttpVisionClient(observation_url=url, infrastructure_url=url)
+    try:
+        with pytest.raises(VisionClientError):
+            getattr(client, method)(build_payload())
+    finally:
+        thread.join(timeout=2)
+        listener.close()

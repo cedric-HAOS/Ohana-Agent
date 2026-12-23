@@ -1,5 +1,6 @@
 """Tests for durable delivery to Ohana-Vision."""
 
+import sqlite3
 from pathlib import Path
 from threading import Event
 from time import monotonic, sleep
@@ -12,6 +13,7 @@ from ohana_agent.observation.exporters import (
     DurableVisionClient,
     VisionClientError,
     VisionObservationOutbox,
+    VisionRejectedError,
 )
 
 DURABLE_LOGGER = "ohana_agent.observation.exporters.durable_vision_client"
@@ -239,4 +241,74 @@ def test_new_observations_do_not_trigger_retries_during_outage(
 
     # Only the retry timer may attempt again while Vision stays down.
     assert target.attempts == 1
+    client.stop()
+
+
+def test_refused_observation_does_not_block_the_following_ones(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    refused, second_refused, accepted = payload(), payload(), payload()
+    refused_ids = {refused["observation_id"], second_refused["observation_id"]}
+
+    class RefusingVisionClient(FakeVisionClient):
+        def send_observation(self, observation: dict[str, Any]) -> None:
+            if observation["observation_id"] in refused_ids:
+                raise VisionRejectedError("HTTP status 422")
+            super().send_observation(observation)
+
+    target = RefusingVisionClient()
+    client = durable_client(tmp_path, target)
+    for observation in (refused, second_refused, accepted):
+        client.send_observation(observation)
+
+    assert client.flush() == 1
+
+    assert target.observations == [accepted]
+    assert client.pending_count == 0
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 2
+    assert str(refused["observation_id"]) in warnings[0]
+    assert "refused 2 observations in a row" in warnings[1]
+    client.stop()
+
+
+def test_worker_survives_an_unexpected_failure(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    class LockedOnceOutbox(VisionObservationOutbox):
+        failures = 0
+
+        def enqueue_many(self, payloads: Any) -> None:
+            if payloads and not self.failures:
+                self.failures += 1
+                raise sqlite3.OperationalError("database is locked")
+            super().enqueue_many(payloads)
+
+    target = FakeVisionClient()
+    outbox = LockedOnceOutbox(tmp_path / "outbox.db")
+    client = DurableVisionClient(target, outbox, retry_seconds=0.01)
+    observation = payload()
+    client.start()
+    client.send_observation(observation)
+    deadline = monotonic() + 2.0
+    while client.pending_count and monotonic() < deadline:
+        sleep(0.01)
+
+    assert outbox.failures == 1
+    assert target.observations == [observation]
+    assert "Vision delivery pass failed" in caplog.text
+    client.stop()
+
+
+def test_unencodable_observation_does_not_block_its_batch(tmp_path: Path) -> None:
+    target = FakeVisionClient()
+    client = durable_client(tmp_path, target)
+    observation = payload()
+    client.send_observation({**payload(), "metadata": {"value": object()}})
+    client.send_observation(observation)
+
+    client.flush()
+
+    assert target.observations == [observation]
+    assert client.pending_count == 0
     client.stop()

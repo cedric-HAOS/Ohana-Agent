@@ -52,7 +52,6 @@ def test_wheel_contains_runtime_modules(
     """Include the application modules required at runtime."""
     required_modules = {
         "ohana_agent/runtime/cli.py",
-        "ohana_agent/runtime/application.py",
         "ohana_agent/runtime/bootstrap.py",
         "ohana_agent/runtime/agent.py",
         "ohana_agent/configuration/builders/dhcp.py",
@@ -66,7 +65,6 @@ def test_wheel_contains_runtime_modules(
         "ohana_agent/plugins/zwave/plugin.py",
         "ohana_agent/plugins/wireguard/plugin.py",
         "ohana_agent/plugins/home_assistant_telemetry/plugin.py",
-        "ohana_agent/plugins/shelly_telemetry/plugin.py",
         "ohana_agent/plugins/teleinformation/plugin.py",
         "ohana_agent/plugins/teleinformation/ingestion.py",
         "ohana_agent/plugins/teleinformation/frame_store.py",
@@ -90,9 +88,7 @@ def test_wheel_contains_runtime_modules(
         "ohana_agent/infrastructure/",
         "ohana_agent/jobs/",
         "ohana_agent/observation/",
-        "ohana_agent/persistence/",
         "ohana_agent/plugins/",
-        "ohana_agent/recovery/",
         "ohana_agent/runtime/",
         "ohana_agent/scheduler/",
         "ohana_agent/tsunade/",
@@ -184,7 +180,6 @@ def test_sdist_contains_project_sources(
         "MANIFEST.in",
         "pyproject.toml",
         "src/ohana_agent/runtime/cli.py",
-        "src/ohana_agent/runtime/application.py",
         "src/ohana_agent/runtime/bootstrap.py",
         "src/ohana_agent/runtime/agent.py",
     }

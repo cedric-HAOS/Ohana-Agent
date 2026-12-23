@@ -58,10 +58,7 @@ Le publisher Home Assistant utilise le préfixe configuré, `ohana` par défaut 
 | `host/health` | JSON de santé hôte et vitaux |
 | `icloud/connectivity` | JSON d'état de connexion iCloud |
 
-Ces publications n'utilisent pas l'enveloppe historique. Les classes du
-[transport MQTT du noyau](../../src/ohana_agent/core/mqtt/messages.py) ont aussi
-leurs formes propres : disponibilité, statut, commande et événement. Une
-classe du noyau n'établit pas qu'un topic générique est activé en production.
+Ces publications n'utilisent pas l'enveloppe historique.
 Voir [les conventions MQTT](MQTT-Convention.md) et le
 [publisher Home Assistant](../../src/ohana_agent/plugins/mqtt/home_assistant_publisher.py).
 

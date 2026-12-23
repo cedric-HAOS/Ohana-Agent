@@ -1,5 +1,7 @@
 # ADR-0020 — Capability Model
 
+> **Code retiré le 23 décembre 2026.** Cette décision reste pour l'historique : le code qu'elle décrit n'a jamais été branché dans l'Agent en service.
+
 - **Statut** : Accepté
 - **Date** : 2026-07-08
 - **Décideurs** : Équipe Ohana-Agent

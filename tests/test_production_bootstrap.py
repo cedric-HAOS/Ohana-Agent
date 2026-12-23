@@ -13,11 +13,11 @@ from ohana_agent.configuration.infrastructure import (
 from ohana_agent.configuration.loaders import InfrastructureLoader
 from ohana_agent.observation.exporters import VisionInfrastructureMapper
 from ohana_agent.plugins.dhcp.check_result import DHCPCheckResult
-from ohana_agent.plugins.network.probe_result import NetworkProbeResult
-from ohana_agent.plugins.shelly_telemetry.result import (
-    ShellyTelemetryCheckResult,
-    ShellyTelemetryValue,
+from ohana_agent.plugins.home_assistant_telemetry.result import (
+    HomeAssistantTelemetryCheckResult,
+    HomeAssistantTelemetryValue,
 )
+from ohana_agent.plugins.network.probe_result import NetworkProbeResult
 from ohana_agent.plugins.teleinformation.result import (
     TeleinformationCheckResult,
     TeleinformationTariff,
@@ -186,7 +186,7 @@ class FakeZWaveCheck:
         )
 
 
-class FakeShellyTelemetryCheck:
+class FakeHomeAssistantTelemetryCheck:
     """Return fresh Shelly telemetry without contacting Home Assistant."""
 
     def __init__(self) -> None:
@@ -194,10 +194,10 @@ class FakeShellyTelemetryCheck:
 
     def check(
         self,
-        device_name: str,
-        power_entity_id: str,
+        service_name: str,
+        primary_entity_id: str,
         *,
-        energy_entity_id: str | None = None,
+        secondary_entity_id: str | None = None,
         home_assistant_url: str,
         access_token: str | None,
         access_token_environment_variable: str | None,
@@ -206,7 +206,7 @@ class FakeShellyTelemetryCheck:
         retries: int = 1,
         verify_tls: bool = True,
         now: datetime | None = None,
-    ) -> ShellyTelemetryCheckResult:
+    ) -> HomeAssistantTelemetryCheckResult:
         del (
             home_assistant_url,
             access_token,
@@ -217,22 +217,22 @@ class FakeShellyTelemetryCheck:
             verify_tls,
             now,
         )
-        self.devices.append(device_name)
-        return ShellyTelemetryCheckResult(
-            device_name=device_name,
+        self.devices.append(service_name)
+        return HomeAssistantTelemetryCheckResult(
+            service_name=service_name,
             healthy=True,
-            power=ShellyTelemetryValue(
-                entity_id=power_entity_id,
+            primary=HomeAssistantTelemetryValue(
+                entity_id=primary_entity_id,
                 value=1594.2,
                 unit="W",
             ),
-            energy=(
-                ShellyTelemetryValue(
-                    entity_id=energy_entity_id,
+            secondary=(
+                HomeAssistantTelemetryValue(
+                    entity_id=secondary_entity_id,
                     value=12.5,
                     unit="kWh",
                 )
-                if energy_entity_id is not None
+                if secondary_entity_id is not None
                 else None
             ),
         )
@@ -849,14 +849,15 @@ administration:
     clock = FakeClock(
         current_time=datetime(2026, 7, 29, 8, 0, tzinfo=UTC),
     )
-    shelly_check = FakeShellyTelemetryCheck()
+    shelly_check = FakeHomeAssistantTelemetryCheck()
     agent = build_production_agent(
         application_config_path=application_path,
         infrastructure_config_path=infrastructure_path,
-        shelly_telemetry_config_path=shelly_path,
+        # Absent: the former shelly-telemetry.yaml beside it is read instead.
+        home_assistant_telemetry_config_path=tmp_path / "home-assistant-telemetry.yaml",
         vision_client=vision_client,
         clock=clock,
-        shelly_telemetry_check=shelly_check,
+        home_assistant_telemetry_check=shelly_check,
     )
 
     assert agent.administration_runtime is not None

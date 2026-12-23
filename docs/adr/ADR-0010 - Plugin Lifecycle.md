@@ -1,5 +1,7 @@
 # ADR-0010 — Plugin Lifecycle
 
+> **Mise à jour du 23 décembre 2026.** Les plugins en service passent par `ohana_agent.plugins.runtime`. Une première version, jamais branchée (`core/plugins.py`), a été retirée.
+
 **Statut :** Acceptée  
 **Version :** 1.0  
 **Date :** 08/07/2026  

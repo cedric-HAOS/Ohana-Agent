@@ -53,7 +53,7 @@ def test_package_declares_runtime_dependencies() -> None:
         "dnspython>=2.7,<3",
         "paho-mqtt>=2,<3",
         "aiohttp>=3.11,<4",
-        "cryptography>=45,<47",
+        "cryptography>=50,<52",
         "httpx[http2]>=0.28,<1",
         "tzdata>=2025.2",
         "zwave-js-server-python>=0.72,<0.75",

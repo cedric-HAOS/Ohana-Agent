@@ -1,5 +1,7 @@
 # ADR-0011 — Command Dispatcher
 
+> **Code retiré le 23 décembre 2026.** Cette décision reste pour l'historique : le code qu'elle décrit n'a jamais été branché dans l'Agent en service.
+
 **Statut :** Acceptée  
 **Version :** 1.0  
 **Date :** 08/07/2026  

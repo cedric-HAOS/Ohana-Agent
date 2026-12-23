@@ -22,9 +22,6 @@ from ohana_agent.configuration.builders.network import (
 from ohana_agent.configuration.builders.ntp import (
     NTPConfigurationBuilder,
 )
-from ohana_agent.configuration.builders.shelly_telemetry import (
-    ShellyTelemetryConfigurationBuilder,
-)
 from ohana_agent.configuration.builders.teleinformation import (
     TeleinformationConfigurationBuilder,
 )
@@ -44,7 +41,6 @@ __all__ = [
     "MQTTConfigurationBuilder",
     "NetworkConfigurationBuilder",
     "NTPConfigurationBuilder",
-    "ShellyTelemetryConfigurationBuilder",
     "TeleinformationConfigurationBuilder",
     "WireGuardConfigurationBuilder",
     "ZWaveConfigurationBuilder",

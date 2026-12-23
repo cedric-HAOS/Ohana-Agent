@@ -147,47 +147,22 @@ class HomeAssistantTelemetryPlugin(Plugin):
             else None
         )
 
-        try:
-            result = self._check.check(
-                service_name.strip(),
-                primary_entity_id.strip(),
-                secondary_entity_id=resolved_secondary_entity_id,
-                **check_arguments,
-            )
-        except TypeError as error:
-            if "secondary_entity_id" not in str(error):
-                raise
-
-            # Compatibility with an injected ShellyTelemetryCheck implementation.
-            result = self._check.check(
-                service_name.strip(),
-                primary_entity_id.strip(),
-                energy_entity_id=resolved_secondary_entity_id,
-                **check_arguments,
-            )
+        result = self._check.check(
+            service_name.strip(),
+            primary_entity_id.strip(),
+            secondary_entity_id=resolved_secondary_entity_id,
+            **check_arguments,
+        )
         elapsed_ms = (perf_counter() - started_at) * 1000
-        resolved_service_name = getattr(
-            result,
-            "service_name",
-            getattr(result, "device_name", service_name.strip()),
-        )
-        primary = getattr(result, "primary", getattr(result, "power", None))
-        secondary = getattr(
-            result,
-            "secondary",
-            getattr(result, "energy", None),
-        )
-
-        if primary is None:
-            raise RuntimeError("Telemetry check returned no primary value.")
+        primary, secondary = result.primary, result.secondary
 
         message = (
-            f"Home Assistant telemetry for {resolved_service_name} is fresh; "
+            f"Home Assistant telemetry for {result.service_name} is fresh; "
             f"primary value is {primary.value:g} "
             f"{primary.unit or ''}.".rstrip()
             if result.healthy and primary.value is not None
             else result.error
-            or f"Home Assistant telemetry for {resolved_service_name} is unavailable."
+            or f"Home Assistant telemetry for {result.service_name} is unavailable."
         )
 
         metadata = {

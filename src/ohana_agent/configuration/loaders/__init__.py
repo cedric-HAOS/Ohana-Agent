@@ -8,9 +8,6 @@ from ohana_agent.configuration.loaders.infrastructure_loader import Infrastructu
 from ohana_agent.configuration.loaders.mqtt import MQTTConfigLoader
 from ohana_agent.configuration.loaders.network import NetworkConfigLoader
 from ohana_agent.configuration.loaders.ntp import NTPConfigLoader
-from ohana_agent.configuration.loaders.shelly_telemetry import (
-    ShellyTelemetryConfigLoader,
-)
 from ohana_agent.configuration.loaders.teleinformation import (
     TeleinformationConfigLoader,
 )
@@ -28,7 +25,6 @@ __all__ = [
     "MQTTConfigLoader",
     "NetworkConfigLoader",
     "NTPConfigLoader",
-    "ShellyTelemetryConfigLoader",
     "TeleinformationConfigLoader",
     "WireGuardConfigLoader",
     "ZWaveConfigLoader",

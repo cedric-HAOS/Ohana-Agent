@@ -2,10 +2,7 @@
 
 from pathlib import Path
 
-from ohana_agent.configuration.loaders import (
-    HomeAssistantTelemetryConfigLoader,
-    ShellyTelemetryConfigLoader,
-)
+from ohana_agent.configuration.loaders import HomeAssistantTelemetryConfigLoader
 
 
 def test_home_assistant_telemetry_loader_reads_connection_policy(
@@ -48,7 +45,7 @@ devices:
         encoding="utf-8",
     )
 
-    config = ShellyTelemetryConfigLoader().load(config_path)
+    config = HomeAssistantTelemetryConfigLoader().load(config_path)
 
     assert config.devices[0].name == "Cuisine"
     assert config.devices[0].power_entity_id == "sensor.shelly_cuisine_power"

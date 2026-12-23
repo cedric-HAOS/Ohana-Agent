@@ -12,14 +12,12 @@ src/ohana_agent/
 ├── companions/      # sessions Shizune et notifications
 ├── configuration/   # modèles, loaders et builders
 ├── contracts/       # contrats publics partagés
-├── core/            # événements, commandes et abstractions
+├── core/            # bus d'événements, registre et écoute HTTP
 ├── host/            # DHCP, NetworkManager et helpers restreints
 ├── infrastructure/  # topologie et dépôt de configuration
 ├── jobs/            # file Katsuyu, journaux et Wake-on-LAN
 ├── observation/     # observation, santé et suivi Shikamaru
-├── persistence/     # mémoires et stockage
 ├── plugins/         # implémentations et runtime des plugins
-├── recovery/        # stratégies de récupération
 ├── runtime/         # assemblage, cycle de vie et CLI
 ├── scheduler/       # planification et déclencheurs
 └── tsunade/         # incidents, expertise et investigations

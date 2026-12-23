@@ -24,7 +24,6 @@
 
 - [Modèle de message](Protocols/Message-Model.md)
 - [MQTT](Protocols/MQTT.md) et [conventions](Protocols/MQTT-Convention.md)
-- [Architecture MQTT](Architecture/MQTT.md)
 - [Intégration Vision](Integration/Vision.md)
 
 Les notes de décisions restent dans `adr/`, les standards dans `standards/`

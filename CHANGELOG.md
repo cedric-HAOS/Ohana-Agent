@@ -2,6 +2,9 @@
 
 ## Non publié
 
+- Sécurité : `cryptography` passe de la version 46 à la version 51. L'ancienne version contenait des failles publiées, corrigées depuis.
+- Entretien : le code jamais branché est retiré (`recovery`, `persistence`, `observation/health`, l'essentiel de `core`, l'ancien plugin Shelly). L'ancien fichier `shelly-telemetry.yaml` reste accepté.
+- Entretien : l'assemblage de l'Agent est découpé en fonctions plus courtes, sans changement de comportement.
 - Certificats surveillés : celui de Vision s'ajoute à la règle préventive (à surveiller sous 30 jours, urgent sous 7 jours) dès que HTTPS y est activé.
 - Envoi des observations à Vision : une connexion coupée pendant l'attente de la réponse arrêtait le fil d'envoi jusqu'au redémarrage de l'Agent. Elle compte désormais comme une panne passagère, et une erreur imprévue (base verrouillée, disque plein) ne coûte plus qu'une passe. Le même défaut est corrigé pour l'instantané d'infrastructure.
 - Envoi des observations à Vision : une observation refusée pour son contenu (HTTP 400, 413 ou 422) est abandonnée avec un avertissement au journal, au lieu d'être renvoyée sans fin en bloquant toutes les suivantes. Une observation impossible à encoder en JSON ne bloque plus non plus son lot.

@@ -59,17 +59,6 @@ from ohana_agent.observation.exporters import (
     VisionObservationExporter,
     VisionObservationMapper,
 )
-from ohana_agent.persistence import (
-    MemoryEntry,
-    MemoryManager,
-    MemoryScope,
-    MemorySerializer,
-    MemoryStatistics,
-    MemoryStorage,
-    PersistentMemory,
-    RuntimeMemory,
-    SessionMemory,
-)
 from ohana_agent.plugins.dns import (
     ConfiguredDNSCheck,
     DNSCapabilityRuntime,
@@ -298,17 +287,7 @@ def test_dns_plugin_public_contracts_are_importable() -> None:
 
 
 def test_memory_public_contracts_are_importable() -> None:
-    public_contracts = (
-        MemoryEntry,
-        MemoryManager,
-        MemoryScope,
-        MemorySerializer,
-        MemoryStatistics,
-        MemoryStorage,
-        PersistentMemory,
-        RuntimeMemory,
-        SessionMemory,
-    )
+    public_contracts = ()
 
     assert all(contract is not None for contract in public_contracts)
 

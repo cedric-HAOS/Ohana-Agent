@@ -1,6 +1,6 @@
 """Tests for the Linky Téléinformation observation plugin."""
 
-from ohana_agent.observation.health.monitor import HealthStatus
+from ohana_agent.infrastructure.enums import HealthStatus
 from ohana_agent.plugins.teleinformation.config import (
     TeleinformationConfig,
 )

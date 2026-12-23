@@ -1,5 +1,7 @@
 # ADR-0009 — Scheduler
 
+> **Mise à jour du 23 décembre 2026.** Le planificateur en service est `ohana_agent.scheduler`. Une première version, jamais branchée (`core/scheduler.py`), a été retirée.
+
 **Statut :** Acceptée  
 **Version :** 1.0  
 **Date :** 08/07/2026  

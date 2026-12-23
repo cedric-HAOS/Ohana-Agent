@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -47,6 +48,7 @@ from ohana_agent.observation.exporters import (
     VisionObservationOutbox,
 )
 from ohana_agent.observation.monitoring import MonitoringScheduleRegistry
+from ohana_agent.observation.observation_exporter import ObservationExporter
 from ohana_agent.plugins.backup.archive_integrity import ArchiveIntegrityReporter
 from ohana_agent.plugins.backup.archive_verifier import ArchiveVerifier
 from ohana_agent.plugins.backup.config import BackupConfig
@@ -58,6 +60,9 @@ from ohana_agent.plugins.backup.icloud_connectivity import (
 from ohana_agent.plugins.dhcp.check import DHCPCheck
 from ohana_agent.plugins.home_assistant_telemetry.check import (
     HomeAssistantTelemetryCheck,
+)
+from ohana_agent.plugins.mqtt.home_assistant_publisher import (
+    MQTTHomeAssistantPublisher,
 )
 from ohana_agent.plugins.mqtt.host_health import (
     HostHealthMonitor,
@@ -98,6 +103,7 @@ from ohana_agent.scheduler import (
     Scheduler,
 )
 from ohana_agent.scheduler.clock import Clock, SystemClock
+from ohana_agent.tsunade.preventive import TsunadePreventiveMonitor
 
 DEFAULT_PRODUCTION_OUTBOX_PATH = Path("/var/lib/ohana-agent/vision-outbox.db")
 
@@ -184,6 +190,94 @@ def _build_vision_client(
     return durable_client, durable_client
 
 
+def _build_host_health(
+    configuration: Configuration,
+    *,
+    vitals: AgentVitals,
+    vision_probe: VisionVitalsProbe | None,
+    mqtt_publisher: MQTTHomeAssistantPublisher,
+    vision_exporter: VisionObservationExporter,
+    event_bus: EventBus,
+) -> tuple[HostHealthMonitor, HostHealthReporter]:
+    """Build the monitoring of the Agent host and its three destinations."""
+    mapper = HostHealthObservationMapper()
+    data_directory = configuration.administration.control_database_path.parent
+    monitor = HostHealthMonitor(
+        SystemHostProbe(),
+        vitals=vitals,
+        vision=vision_probe.latest if vision_probe is not None else None,
+        data_bytes=lambda: database_bytes(data_directory),
+        rss_bytes=process_rss_bytes,
+    )
+    reporter = HostHealthReporter(
+        monitor,
+        sinks=(
+            mqtt_publisher.publish_host_health,
+            lambda snapshot: vision_exporter.export(mapper.to_observation(snapshot)),
+            # Tsunade opens incidents on the Agent host (an inactive
+            # ohana-vision.service, a full disk) like on any capability.
+            lambda snapshot: event_bus.publish(
+                HostHealthObserved(mapper.to_observation(snapshot))
+            ),
+        ),
+    )
+    return monitor, reporter
+
+
+def _build_backup_reporters(
+    backup_config: BackupConfig,
+    *,
+    mqtt_publisher: MQTTHomeAssistantPublisher,
+    preventive_monitor: Callable[[], TsunadePreventiveMonitor | None],
+) -> tuple[ICloudConnectivityReporter, ArchiveIntegrityReporter]:
+    """Build the iCloud and archive checks, recorded once Tsunade is attached."""
+
+    def record_icloud_status(status: object) -> None:
+        if (monitor := preventive_monitor()) is not None:
+            monitor.record_icloud_status(status)
+
+    def record_archive_check(check: object) -> None:
+        if (monitor := preventive_monitor()) is not None:
+            monitor.record_archive_check(check)
+
+    def last_archive_check(target: str) -> dict | None:
+        monitor = preventive_monitor()
+        return None if monitor is None else monitor.last_archive_check(target)
+
+    return (
+        ICloudConnectivityReporter(
+            ICloudConnectivityProbe(backup_config),
+            sinks=(mqtt_publisher.publish_icloud_connectivity, record_icloud_status),
+        ),
+        ArchiveIntegrityReporter(
+            ArchiveVerifier(backup_config),
+            record=record_archive_check,
+            last_check=last_archive_check,
+        ),
+    )
+
+
+def _build_observation_engine(
+    infrastructure_runtime: InfrastructureRuntime,
+    *,
+    event_bus: EventBus,
+    exporters: list[ObservationExporter],
+) -> ObservationEngine:
+    """Build the engine whose published observations reach every exporter."""
+    event_bus.subscribe(
+        ObservationPublished,
+        ObservationExportHandler(
+            pipeline=ObservationExportPipeline(exporters=exporters)
+        ).handle,
+    )
+    return ObservationEngine(
+        health_manager=InfrastructureHealthManager(runtime=infrastructure_runtime),
+        mapper=InfrastructureObservationMapper(),
+        result_mapper=ObserverResultMapper(),
+        publisher=ObservationEventPublisher(event_publisher=event_bus),
+    )
+
+
 def build_production_agent(
     *,
     application_config_path: Path = Path("config/shikamaru.yaml"),
@@ -198,7 +292,6 @@ def build_production_agent(
     zwave_config_path: Path = Path("config/plugins/zwave.yaml"),
     wireguard_config_path: Path = Path("config/plugins/wireguard.yaml"),
     home_assistant_telemetry_config_path: Path | None = None,
-    shelly_telemetry_config_path: Path | None = None,
     teleinformation_config_path: Path = Path("config/plugins/teleinformation.yaml"),
     backup_config_path: Path = Path("config/plugins/backup.yaml"),
     vision_client: VisionClient | None = None,
@@ -208,7 +301,6 @@ def build_production_agent(
     zwave_check: ZWaveCheck | None = None,
     wireguard_check: WireGuardCheck | None = None,
     home_assistant_telemetry_check: HomeAssistantTelemetryCheck | None = None,
-    shelly_telemetry_check: HomeAssistantTelemetryCheck | None = None,
     teleinformation_check: TeleinformationCheck | None = None,
     backup_coordinator: BackupCoordinator | None = None,
 ) -> ProductionAgent:
@@ -233,7 +325,6 @@ def build_production_agent(
     home_assistant_telemetry_config_path = (
         _resolve_home_assistant_telemetry_config_path(
             home_assistant_telemetry_config_path
-            or shelly_telemetry_config_path
             or Path("config/plugins/home-assistant-telemetry.yaml")
         )
     )
@@ -262,9 +353,7 @@ def build_production_agent(
             network_check=network_check,
             zwave_check=zwave_check,
             wireguard_check=wireguard_check,
-            home_assistant_telemetry_check=(
-                home_assistant_telemetry_check or shelly_telemetry_check
-            ),
+            home_assistant_telemetry_check=home_assistant_telemetry_check,
             teleinformation_check=resolved_teleinformation_check,
             backup_coordinator=backup_coordinator,
         ),
@@ -303,96 +392,38 @@ def build_production_agent(
         frame_store=teleinformation_frame_store,
     )
 
-    host_health_observation_mapper = HostHealthObservationMapper()
     # Phase 5: only a real Vision is probed; an injected client means a test.
     vision_probe = (
         VisionVitalsProbe(vitals_url(str(configuration.vision.observation_url)))
         if vision_client is None
         else None
     )
-    data_directory = configuration.administration.control_database_path.parent
-    host_health_monitor = HostHealthMonitor(
-        SystemHostProbe(),
+    host_health_monitor, host_health_reporter = _build_host_health(
+        configuration,
         vitals=vitals,
-        vision=vision_probe.latest if vision_probe is not None else None,
-        data_bytes=lambda: database_bytes(data_directory),
-        rss_bytes=process_rss_bytes,
-    )
-    host_health_reporter = HostHealthReporter(
-        host_health_monitor,
-        sinks=(
-            mqtt_home_assistant_publisher.publish_host_health,
-            lambda snapshot: vision_observation_exporter.export(
-                host_health_observation_mapper.to_observation(snapshot)
-            ),
-            # Tsunade opens incidents on the Agent host (an inactive
-            # ohana-vision.service, a full disk) like on any capability.
-            lambda snapshot: event_bus.publish(
-                HostHealthObserved(
-                    host_health_observation_mapper.to_observation(snapshot)
-                )
-            ),
-        ),
+        vision_probe=vision_probe,
+        mqtt_publisher=mqtt_home_assistant_publisher,
+        vision_exporter=vision_observation_exporter,
+        event_bus=event_bus,
     )
 
-    def record_icloud_status(status: object) -> None:
-        if administration_service is None or (
-            administration_service.preventive_monitor is None
-        ):
-            return
-        administration_service.preventive_monitor.record_icloud_status(status)
+    administration_service: AdministrationService | None = None
 
-    icloud_connectivity_reporter = ICloudConnectivityReporter(
-        ICloudConnectivityProbe(plugins["backup"].config),
-        sinks=(
-            mqtt_home_assistant_publisher.publish_icloud_connectivity,
-            record_icloud_status,
-        ),
-    )
-
-    def record_archive_check(check: object) -> None:
-        if administration_service is None or (
-            administration_service.preventive_monitor is None
-        ):
-            return
-        administration_service.preventive_monitor.record_archive_check(check)
-
-    def last_archive_check(target: str) -> dict | None:
-        if administration_service is None or (
-            administration_service.preventive_monitor is None
-        ):
+    def preventive_monitor() -> TsunadePreventiveMonitor | None:
+        if administration_service is None:
             return None
-        return administration_service.preventive_monitor.last_archive_check(target)
+        return administration_service.preventive_monitor
 
-    archive_integrity_reporter = ArchiveIntegrityReporter(
-        ArchiveVerifier(plugins["backup"].config),
-        record=record_archive_check,
-        last_check=last_archive_check,
+    icloud_connectivity_reporter, archive_integrity_reporter = _build_backup_reporters(
+        plugins["backup"].config,
+        mqtt_publisher=mqtt_home_assistant_publisher,
+        preventive_monitor=preventive_monitor,
     )
 
-    export_handler = ObservationExportHandler(
-        pipeline=ObservationExportPipeline(
-            exporters=[
-                vision_observation_exporter,
-                mqtt_home_assistant_publisher,
-            ]
-        )
-    )
-
-    event_bus.subscribe(
-        ObservationPublished,
-        export_handler.handle,
-    )
-
-    observation_engine = ObservationEngine(
-        health_manager=InfrastructureHealthManager(
-            runtime=infrastructure_runtime,
-        ),
-        mapper=InfrastructureObservationMapper(),
-        result_mapper=ObserverResultMapper(),
-        publisher=ObservationEventPublisher(
-            event_publisher=event_bus,
-        ),
+    observation_engine = _build_observation_engine(
+        infrastructure_runtime,
+        event_bus=event_bus,
+        exporters=[vision_observation_exporter, mqtt_home_assistant_publisher],
     )
 
     plugin_context = PluginContext(
@@ -419,7 +450,6 @@ def build_production_agent(
     )
 
     resolved_clock = clock or SystemClock()
-    administration_service: AdministrationService | None = None
 
     def queue_log_health_job(arguments: dict[str, object], now: datetime) -> object:
         if administration_service is None:

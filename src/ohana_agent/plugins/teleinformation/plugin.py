@@ -5,7 +5,7 @@ from __future__ import annotations
 from time import monotonic, perf_counter
 from typing import TYPE_CHECKING, Any
 
-from ohana_agent.observation.health.monitor import HealthStatus
+from ohana_agent.infrastructure.enums import HealthStatus
 from ohana_agent.plugins.runtime.plugin import Plugin
 from ohana_agent.plugins.runtime.plugin_context import PluginContext
 from ohana_agent.plugins.runtime.plugin_manifest import PluginManifest

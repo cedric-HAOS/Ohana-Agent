@@ -214,6 +214,29 @@ def test_outage_warns_once_and_logs_recovery(
     client.stop()
 
 
+def test_recovery_is_announced_once_per_outage(tmp_path: Path) -> None:
+    target = FakeVisionClient()
+    client = durable_client(tmp_path, target)
+    recoveries: list[bool] = []
+    client.on_recovery = lambda: recoveries.append(target.available)
+
+    client.send_observation(payload())
+    client.flush()
+    assert recoveries == []
+
+    target.available = False
+    for _ in range(2):
+        client.send_observation(payload())
+        client.flush()
+    assert recoveries == []
+
+    target.available = True
+    client.flush()
+    assert client.pending_count == 0
+    assert recoveries == [True]
+    client.stop()
+
+
 def test_new_observations_do_not_trigger_retries_during_outage(
     tmp_path: Path,
 ) -> None:

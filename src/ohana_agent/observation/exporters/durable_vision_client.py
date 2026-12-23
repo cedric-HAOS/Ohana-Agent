@@ -39,6 +39,8 @@ class DurableVisionClient:
         self.retry_seconds = retry_seconds
         # Phase 5 vitals: a pass that delivered something or emptied the backlog.
         self.on_progress = on_progress
+        # Called from the delivery thread when Vision answers again.
+        self.on_recovery: Callable[[], None] | None = None
         self._stop_event = Event()
         self._wake_event = Event()
         self._flush_lock = Lock()
@@ -155,6 +157,8 @@ class DurableVisionClient:
                 self._failed_attempts,
             )
             self._failed_attempts = 0
+            if self.on_recovery is not None:
+                self.on_recovery()
 
     def _persist_incoming(self) -> None:
         with self._incoming_lock:

@@ -55,6 +55,28 @@ def test_probe_records_availability_and_ingestion_silence() -> None:
     assert probe.latest()["ingestion_silence_seconds"] == 301
 
 
+def test_probe_announces_each_restart_of_vision_once() -> None:
+    first = running()
+    second = {**running(), "started_at": "2026-12-23T15:12:24+01:00"}
+    # A failed measure in between must not hide the restart, nor count as one.
+    answers: list[object] = [first, first, URLError("refused"), second, second]
+
+    def fetch(_url: str, _timeout: float) -> dict:
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    probe = VisionVitalsProbe("http://vision", fetch=fetch)
+    restarts: list[int] = []
+    probe.on_restart = lambda: restarts.append(len(answers))
+
+    while answers:
+        probe.check_now()
+
+    assert restarts == [1]
+
+
 def test_probe_forgets_a_measure_too_old_to_trust() -> None:
     clock = Clock()
     probe = VisionVitalsProbe(

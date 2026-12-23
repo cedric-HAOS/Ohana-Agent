@@ -1060,3 +1060,28 @@ verify_tls: true
     assert observation["metadata"]["tariff_color"] == "Bleue"
     assert observation["metadata"]["tariff_period"] == "HP"
     assert observation["metadata"]["active_index"]["value"] == 6931422.0
+
+
+def test_vision_back_or_restarted_makes_the_agent_resend_the_infrastructure(
+    tmp_path: Path,
+) -> None:
+    application = yaml.safe_load(
+        Path("config/shikamaru.yaml").read_text(encoding="utf-8")
+    )
+    application["vision"]["outbox_path"] = str(tmp_path / "outbox.db")
+    application["administration"] = {"enabled": False}
+    application_path = tmp_path / "shikamaru.yaml"
+    application_path.write_text(yaml.safe_dump(application), encoding="utf-8")
+
+    agent = build_production_agent(application_config_path=application_path)
+    requested = agent._infrastructure_refresh_requested
+    try:
+        for notify in (
+            agent.vision_export_runtime.on_recovery,
+            agent.vision_probe_runtime.on_restart,
+        ):
+            requested.clear()
+            notify()
+            assert requested.is_set()
+    finally:
+        agent.vision_export_runtime.stop()

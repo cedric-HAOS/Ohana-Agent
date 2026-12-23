@@ -55,6 +55,10 @@ class VisionVitalsProbe:
         self.timeout_seconds = timeout_seconds
         self._fetch = fetch
         self._monotonic_clock = monotonic_clock
+        # Called from the probing thread when Vision's start time changed: a
+        # restart between two observations costs no failed delivery.
+        self.on_restart: Callable[[], None] | None = None
+        self._vision_started_at: str | None = None
         self._latest: dict[str, Any] | None = None
         self._latest_at: float | None = None
         self._lock = Lock()
@@ -118,6 +122,15 @@ class VisionVitalsProbe:
         with self._lock:
             self._latest = result
             self._latest_at = self._monotonic_clock()
+            started_at = result["started_at"]
+            restarted = (
+                started_at is not None
+                and self._vision_started_at is not None
+                and started_at != self._vision_started_at
+            )
+            self._vision_started_at = started_at or self._vision_started_at
+        if restarted and self.on_restart is not None:
+            self.on_restart()
         return dict(result)
 
     def latest(self) -> dict[str, Any] | None:

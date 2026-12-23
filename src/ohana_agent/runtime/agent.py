@@ -115,6 +115,11 @@ class ProductionAgent:
         init=False,
         repr=False,
     )
+    _infrastructure_refresh_requested: Event = field(
+        default_factory=Event,
+        init=False,
+        repr=False,
+    )
     _infrastructure_refresh_failures: int = field(
         default=0,
         init=False,
@@ -267,6 +272,14 @@ class ProductionAgent:
         self._stop_event.set()
         LOGGER.info("Ohana-Agent stopped.")
 
+    def request_infrastructure_refresh(self) -> None:
+        """Resend the snapshot at the next tick; callable from any thread.
+
+        Vision only keeps it in memory. Restarted alone, it showed an empty house
+        until the periodic refresh, up to five minutes later.
+        """
+        self._infrastructure_refresh_requested.set()
+
     def update_infrastructure_payload(
         self,
         payload: dict[str, Any],
@@ -411,6 +424,8 @@ class ProductionAgent:
         until the next successful attempt. It is also how a snapshot Vision
         never received (Vision down at start) is retried.
         """
+        # Before sending: a restart noticed meanwhile asks for another one.
+        self._infrastructure_refresh_requested.clear()
         try:
             self.vision_client.send_infrastructure(self.infrastructure_payload)
         except VisionClientError as error:
@@ -448,4 +463,7 @@ class ProductionAgent:
         if self._next_infrastructure_refresh_at is None:
             return False
 
-        return self.monotonic_clock() >= self._next_infrastructure_refresh_at
+        return (
+            self._infrastructure_refresh_requested.is_set()
+            or self.monotonic_clock() >= self._next_infrastructure_refresh_at
+        )

@@ -563,6 +563,10 @@ def build_production_agent(
         vision_probe_runtime=vision_probe,
         on_scheduler_activity=vitals.beater("scheduler"),
     )
+    if vision_export_runtime is not None:
+        vision_export_runtime.on_recovery = agent.request_infrastructure_refresh
+    if vision_probe is not None:
+        vision_probe.on_restart = agent.request_infrastructure_refresh
 
     zwave_discovery_handler = ZWaveDiscoveryHandler(
         observation_engine=observation_engine,

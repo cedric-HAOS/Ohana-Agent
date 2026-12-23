@@ -252,6 +252,54 @@ def test_production_agent_keeps_observing_when_a_refresh_fails() -> None:
     assert scheduler.tick_calls == 3
 
 
+def test_production_agent_resends_the_snapshot_when_vision_restarted() -> None:
+    # 23 December: Vision restarted alone showed an empty house for 4 minutes.
+    scheduler = FakeScheduler()
+    client = FakeVisionClient(
+        outcomes=[None, VisionClientError("Vision still starting"), None]
+    )
+    # Sync at 0; requested refresh fails at 1 (retry at 11); 5 not due; 11 succeeds
+    # (next at 311); 20 not due: one request costs one refresh.
+    clock = SequenceClock(values=[0.0, 1.0, 5.0, 11.0, 11.0, 20.0])
+    agent = ProductionAgent(
+        scheduler=scheduler,  # type: ignore[arg-type]
+        vision_client=client,
+        infrastructure_payload={"schema_version": 1},
+        monotonic_clock=clock,
+    )
+    agent._stop_event = FakeStopEvent(  # type: ignore[assignment]
+        wait_results=[False, False, False, False, True]
+    )
+    sent: list[int] = []
+
+    def on_tick() -> None:
+        sent.append(len(client.infrastructure_payloads))
+
+    scheduler.on_tick = on_tick
+    scheduler_start = scheduler.start
+
+    def start_then_restart_vision() -> None:
+        scheduler_start()
+        agent.request_infrastructure_refresh()
+
+    scheduler.start = start_then_restart_vision  # type: ignore[method-assign]
+
+    agent.run()
+
+    assert sent == [2, 2, 3, 3]
+    assert clock.values == []
+
+
+def test_production_agent_ignores_a_refresh_request_without_vision() -> None:
+    agent = ProductionAgent(scheduler=Scheduler())
+    agent.start()
+
+    agent.request_infrastructure_refresh()
+
+    assert agent._infrastructure_refresh_due() is False
+    agent.stop()
+
+
 def test_production_agent_warns_once_per_refresh_outage(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

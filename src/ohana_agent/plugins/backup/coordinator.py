@@ -117,10 +117,7 @@ class BackupCoordinator:
 
         safe_slug = self._safe_component(backup.slug)
         archive_name = f"{timestamp}_{safe_slug}.tar"
-        remote_path = (
-            f"{self._config.rclone_remote}/{target.id}/"
-            f"{current_time:%Y/%m}/{archive_name}"
-        )
+        remote_path = f"{self._config.rclone_remote}/{target.id}/{archive_name}"
         try:
             with client.download(backup.slug) as download:
                 receipt = self._uploader.upload(
@@ -160,6 +157,9 @@ class BackupCoordinator:
             )
         except Exception as error:
             raise BackupExecutionError("remote_rotation", str(error)) from error
+        self._uploader.remove_empty_directories(
+            f"{self._config.rclone_remote}/{target.id}"
+        )
 
         return BackupExecutionResult(
             target_id=target.id,

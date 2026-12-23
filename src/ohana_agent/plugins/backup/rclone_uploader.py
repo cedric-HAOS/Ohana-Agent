@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import subprocess
@@ -12,6 +13,8 @@ from pathlib import Path
 from typing import BinaryIO
 
 from ohana_agent.plugins.backup.config import BackupConfig
+
+LOGGER = logging.getLogger(__name__)
 
 
 class RcloneUploadError(RuntimeError):
@@ -226,6 +229,31 @@ class RcloneStreamUploader:
                     )
             deleted += 1
         return deleted
+
+    def remove_empty_directories(self, remote_root: str) -> None:
+        """Remove the empty folders under ``remote_root``, keeping the root.
+
+        Tidying only: the backup is already published, so a failure is logged
+        and never turns it into a failed backup.
+        """
+        try:
+            result = subprocess.run(
+                self._base_command("rmdirs", remote_root)
+                + ["--leave-root", "--log-level", "ERROR"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=300,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            LOGGER.warning("Unable to remove empty backup folders: %s", error)
+            return
+        if result.returncode != 0:
+            LOGGER.warning(
+                "Unable to remove empty backup folders in %s: %s",
+                remote_root,
+                result.stderr[:300],
+            )
 
     def _remote_object_exists(self, remote_path: str) -> bool:
         result = subprocess.run(

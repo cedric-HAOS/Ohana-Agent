@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Sauvegardes Home Assistant, rangement à plat : les archives sont publiées dans `Backups/<cible>/`, sans sous-dossiers année et mois. Les archives déjà rangées par mois restent vérifiées et comptées par la rotation. Après chaque sauvegarde, les dossiers vides de la cible sont supprimés (sans effet sur le résultat de la sauvegarde s'ils résistent). INFRA-01 garde un dossier par sauvegarde.
+
 ## [1.63.0] — 2026-12-13 — Redémarrage d'INFRA-01 sur demande
 
 - Redémarrage d'INFRA-01 sur demande : `POST /v1/system/updates/reboot` (administration et compagnon, sans paramètre) demande à l'assistant root `ohana-system-reboot` de l'Installer de redémarrer la machine. L'Agent refuse la demande tant que le système ne signale pas de redémarrage requis, et tant qu'une opération apt ou un redémarrage est en cours. L'état de l'assistant (`reboot_installed`, `helper.reboot`) est publié ; sans lui, actualisation et mise à jour continuent de fonctionner. Nécessite Ohana-Installer à jour sur INFRA-01.

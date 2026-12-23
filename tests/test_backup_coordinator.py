@@ -54,6 +54,10 @@ class FakeUploader:
         self.pruned: list[tuple[str, int, str | None]] = []
         self.prune_deleted = 0
         self.prune_fails = False
+        self.tidied: list[str] = []
+
+    def remove_empty_directories(self, remote_root: str) -> None:
+        self.tidied.append(remote_root)
 
     def prune_complete_archives(
         self, remote_root: str, *, keep_count: int, protected_path: str | None = None
@@ -113,8 +117,9 @@ def test_coordinator_streams_checksum_then_keeps_only_new_managed_backup(
     assert client.deleted == ["old-managed"]
     assert result.deleted_local_backups == 1
     assert result.remote_path == (
-        "icloud:Ohana/Backups/ha-01/2026/08/20260811T020000Z_new_slug.tar"
+        "icloud:Ohana/Backups/ha-01/20260811T020000Z_new_slug.tar"
     )
+    assert uploader.tidied == ["icloud:Ohana/Backups/ha-01"]
     assert len(uploader.uploads) == 2
     checksum_path, checksum_body = uploader.uploads[1]
     assert checksum_path == f"{result.remote_path}.sha256"

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -241,6 +242,54 @@ def test_haos_rotation_zero_keeps_everything_without_listing(
         == 0
     )
     assert commands == []
+
+
+def test_haos_rotation_covers_flat_and_dated_archives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    flat = ["20261101T000000Z_eee.tar", "20261101T000000Z_eee.tar.sha256"]
+    commands = _haos_listing(monkeypatch, HAOS_FILES + flat)
+
+    deleted = RcloneStreamUploader(BackupConfig()).prune_complete_archives(
+        "icloud:Ohana/Backups/ha-01", keep_count=1
+    )
+
+    assert deleted == 3
+    removed = " ".join(c[2] for c in commands if c[1] == "deletefile")
+    assert "aaa" in removed and "ccc" in removed and "eee" not in removed
+
+
+def test_empty_folders_are_removed_below_the_target_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    commands = _haos_listing(monkeypatch, [])
+
+    RcloneStreamUploader(BackupConfig()).remove_empty_directories(
+        "icloud:Ohana/Backups/ha-01"
+    )
+
+    assert [command[1:3] for command in commands] == [
+        ["rmdirs", "icloud:Ohana/Backups/ha-01"]
+    ]
+    assert "--leave-root" in commands[0]
+
+
+@pytest.mark.parametrize(
+    "failure", [OSError("missing rclone"), subprocess.TimeoutExpired("rclone", 300)]
+)
+def test_empty_folder_removal_never_fails_the_backup(
+    monkeypatch: pytest.MonkeyPatch, failure: Exception
+) -> None:
+    def fake_run(command: list[str], **kwargs: object) -> SimpleNamespace:
+        raise failure
+
+    monkeypatch.setattr(
+        "ohana_agent.plugins.backup.rclone_uploader.subprocess.run", fake_run
+    )
+
+    RcloneStreamUploader(BackupConfig()).remove_empty_directories(
+        "icloud:Ohana/Backups/ha-01"
+    )
 
 
 def test_haos_rotation_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:

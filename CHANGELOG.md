@@ -2,6 +2,8 @@
 
 ## Non publié
 
+## [1.65.0] — 2026-12-26 — Machine Linux sans Home Assistant (LINKY-01)
+
 - Machine Linux sans Home Assistant (LINKY-01) : une cible de sauvegarde dont l'adresse commence par `ssh://` est lue par SSH, avec une clé limitée à deux demandes. Tsunade analyse son journal système, et ses réglages sont chiffrés avec `age` puis envoyés sur iCloud, avec contrôle d'intégrité et rétention. Les anciennes archives Home Assistant de la machine sont conservées.
 
 ## [1.64.1] — 2026-12-23 — Vision redémarrée seule (par exemple par `ohana vision-access`)

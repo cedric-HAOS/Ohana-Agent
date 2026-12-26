@@ -115,6 +115,7 @@ def test_supervisor_evidence_survives_restart_and_reaches_ai(
                 enabled=True,
                 token="private-secret-value",
                 url="https://sandbox.invalid",
+                is_linux=False,
                 verify_tls=True,
             )
         ]

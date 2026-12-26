@@ -591,6 +591,11 @@ def _build_incident_repository(
         administration_config.control_database_path,
         severity=DeclaredSeverity(context.infrastructure_config_path),
     )
+    repository.linux_log_sources = lambda: {
+        target.id
+        for target in context.plugins["backup"].config.targets
+        if target.is_linux
+    }
     repository.reconcile_network_devices(
         {
             device.name

@@ -102,8 +102,12 @@ class BackupPlugin(Plugin):
             success=True,
             latency=(perf_counter() - started_at) * 1000,
             message=(
-                f"Backup of {target.label} uploaded and validated; "
-                "one managed local backup is retained."
+                f"Backup of {target.label} uploaded and validated"
+                + (
+                    "."
+                    if target.is_linux
+                    else "; one managed local backup is retained."
+                )
             ),
             check="backup.run",
             description="Create, upload and rotate one encrypted HAOS backup.",

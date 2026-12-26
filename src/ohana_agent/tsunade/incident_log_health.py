@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Collection
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -62,6 +63,15 @@ def is_significant_log_finding(finding: dict[str, Any]) -> bool:
 class TsunadeLogHealthIncidents:
     """Incidents opened and resolved from Katsuyu log health reviews."""
 
+    # Machines read without Home Assistant, besides INFRA-01.
+    linux_log_sources: Callable[[], Collection[str]] = staticmethod(tuple)
+
+    def _log_service(self, source: str) -> str:
+        """Name the service whose journal is read on this machine."""
+        if source == "infra-01" or source in self.linux_log_sources():
+            return "system-journal"
+        return "home-assistant"
+
     def record_log_health(
         self,
         job_id: UUID | str,
@@ -106,12 +116,10 @@ class TsunadeLogHealthIncidents:
                     "zwave-01",
                 }:
                     continue
-                service_id = (
-                    "system-journal" if source_id == "infra-01" else "home-assistant"
-                )
+                service_id = self._log_service(source_id)
                 key = (source_id, service_id, "logs.health")
                 current = self._active(key)
-                if current is None and source_id == "infra-01":
+                if current is None and service_id == "system-journal":
                     legacy = self._active((source_id, "home-assistant", "logs.health"))
                     if legacy is not None:
                         self._connection.execute(
@@ -320,7 +328,7 @@ class TsunadeLogHealthIncidents:
             current = self._active(
                 (
                     source,
-                    "system-journal" if source == "infra-01" else "home-assistant",
+                    self._log_service(source),
                     "logs.health",
                 )
             )
@@ -399,7 +407,7 @@ class TsunadeLogHealthIncidents:
         with self._lock, self._connection:
             key = (
                 source,
-                "system-journal" if source == "infra-01" else "home-assistant",
+                self._log_service(source),
                 "logs.health",
             )
             current = self._active(key)

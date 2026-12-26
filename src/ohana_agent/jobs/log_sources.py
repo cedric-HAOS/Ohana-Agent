@@ -1,4 +1,4 @@
-"""Job-bound access to bounded INFRA-01 and HAOS log sources."""
+"""Job-bound access to bounded INFRA-01, Linux and HAOS log sources."""
 
 from __future__ import annotations
 
@@ -9,13 +9,15 @@ from datetime import datetime
 from typing import Any
 
 from ohana_agent.jobs.repository import DistributedJobRepository
-from ohana_agent.plugins.backup.config import BackupConfig
+from ohana_agent.plugins.backup.config import BackupConfig, BackupTarget
+from ohana_agent.plugins.backup.linux_machine import LinuxMachine
 from ohana_agent.plugins.backup.secrets import resolve_backup_secret
 
 LOG_JOB_TYPES = ("logs.health_check", "logs.investigate")
 HISTORY_JOB_TYPES = ("trends.history_backfill",)
 LOG_SOURCE_IDS = frozenset({"infra-01", "ha-01", "linky-01", "zwave-01"})
 _INFRA_JOURNAL_UNITS = ("ohana-agent.service", "ohana-vision.service")
+MachineReader = Callable[[BackupConfig, BackupTarget], LinuxMachine]
 JournalReader = Callable[[str, str, int], tuple[str, bool]]
 
 
@@ -68,7 +70,12 @@ def read_infra_journal(
             "Unable to read INFRA-01 journal" + (f": {detail}" if detail else "")
         )
 
-    lines = completed.stdout.splitlines(keepends=True)
+    return _bounded_tail(completed.stdout, max_bytes)
+
+
+def _bounded_tail(journal: bytes, max_bytes: int) -> tuple[str, bool]:
+    """Keep the newest complete lines within the job's limits."""
+    lines = journal.splitlines(keepends=True)
     truncated = len(lines) > 10_000
     payload = b"".join(lines[-10_000:])
     if len(payload) > max_bytes:
@@ -87,6 +94,7 @@ class LogSourceBroker:
     config: BackupConfig
     repository: DistributedJobRepository
     journal_reader: JournalReader = read_infra_journal
+    machine_reader: MachineReader = LinuxMachine
 
     def descriptor(
         self,
@@ -110,17 +118,26 @@ class LogSourceBroker:
         )
         if source_id not in requested:
             raise ValueError("log source is not authorized by this job")
-        if source_id == "infra-01":
+        machine = self._linux_machine(source_id)
+        if source_id == "infra-01" or machine is not None:
             max_bytes_key = (
                 "max_bytes_per_source"
                 if job.type == "logs.health_check"
                 else "max_bytes"
             )
-            content, truncated = self.journal_reader(
-                str(job.parameters["window_started_at"]),
-                str(job.parameters["window_ended_at"]),
-                int(job.parameters[max_bytes_key]),
-            )
+            started_at = str(job.parameters["window_started_at"])
+            ended_at = str(job.parameters["window_ended_at"])
+            max_bytes = int(job.parameters[max_bytes_key])
+            if machine is None:
+                content, truncated = self.journal_reader(
+                    started_at, ended_at, max_bytes
+                )
+            else:
+                journal = self.machine_reader(self.config, machine).journal(
+                    datetime.fromisoformat(started_at).timestamp(),
+                    datetime.fromisoformat(ended_at).timestamp(),
+                )
+                content, truncated = _bounded_tail(journal.encode("utf-8"), max_bytes)
             return {
                 "schema_version": 1,
                 "source": source_id,
@@ -173,6 +190,16 @@ class LogSourceBroker:
             "timeout_seconds": min(max(float(target.timeout), 5.0), 60.0),
         }
 
+    def _linux_machine(self, source_id: str) -> BackupTarget | None:
+        return next(
+            (
+                target
+                for target in self.config.targets
+                if target.id == source_id and target.enabled and target.is_linux
+            ),
+            None,
+        )
+
     def _home_assistant(self, source_id: str) -> tuple[Any, str]:
         target = next(
             (
@@ -182,7 +209,7 @@ class LogSourceBroker:
             ),
             None,
         )
-        if target is None or not target.enabled:
+        if target is None or not target.enabled or target.is_linux:
             raise LookupError(f"configured HAOS log source not found: {source_id}")
         token = target.token
         if token is None and target.token_environment_variable:

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 import aiohttp
 
-from ohana_agent.plugins.backup.config import BackupConfig
+from ohana_agent.plugins.backup.config import BackupConfig, BackupTarget
 from ohana_agent.plugins.backup.secrets import resolve_backup_secret
 
 LOGGER = logging.getLogger(__name__)
@@ -139,12 +139,24 @@ def addon_facts(info: dict, hardware: dict, stats: dict) -> dict:
     }
 
 
+def _supervised_target(config: BackupConfig, target_id: str) -> BackupTarget | None:
+    """The enabled Home Assistant target, a plain Linux machine having no Supervisor."""
+    return next(
+        (
+            target
+            for target in config.targets
+            if target.id == target_id and target.enabled and not target.is_linux
+        ),
+        None,
+    )
+
+
 def configured_http_target(
     config: BackupConfig, node_id: str
 ) -> tuple[str, str] | None:
     """Reuse only the enabled endpoint already selected for Supervisor inspection."""
     target_id = "ha-01" if node_id == "infra-01" else node_id
-    target = next((t for t in config.targets if t.id == target_id and t.enabled), None)
+    target = _supervised_target(config, target_id)
     return (f"supervisor-http:{target_id}", target.url) if target else None
 
 
@@ -169,7 +181,7 @@ async def supervisor_api(
 ) -> AsyncIterator[SupervisorCall]:
     """Open the authenticated Home Assistant WebSocket used for Supervisor calls."""
     target_id = "ha-01" if node_id == "infra-01" else node_id
-    target = next((t for t in config.targets if t.id == target_id and t.enabled), None)
+    target = _supervised_target(config, target_id)
     if target is None:
         raise SupervisorUnavailableError("Aucun accès Supervisor configuré")
     token = target.token or resolve_backup_secret(

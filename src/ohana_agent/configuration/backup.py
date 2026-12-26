@@ -9,6 +9,10 @@ from pydantic import Field, PositiveFloat, field_validator, model_validator
 
 from ohana_agent.configuration.base import Config
 
+_SSH_URL = re.compile(
+    r"ssh://[a-z_][a-z0-9_-]*@[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?"
+)
+
 
 class BackupActionConfig(Config):
     """Optional Home Assistant action executed before a full backup."""
@@ -27,7 +31,7 @@ class BackupActionConfig(Config):
 
 
 class BackupTargetPluginConfig(Config):
-    """One Home Assistant OS instance to protect."""
+    """One machine to protect: Home Assistant OS, or Linux over SSH."""
 
     id: str
     label: str
@@ -81,8 +85,15 @@ class BackupTargetPluginConfig(Config):
     @classmethod
     def validate_url(cls, value: str) -> str:
         normalized = value.strip().rstrip("/")
-        if not normalized.startswith(("http://", "https://")):
-            raise ValueError("Backup target URL must start with http:// or https://.")
+        if normalized.startswith("ssh://"):
+            if not _SSH_URL.fullmatch(normalized):
+                raise ValueError(
+                    "Backup target SSH URL must look like ssh://user@host."
+                )
+        elif not normalized.startswith(("http://", "https://")):
+            raise ValueError(
+                "Backup target URL must start with http://, https:// or ssh://."
+            )
         return normalized
 
 
@@ -179,7 +190,9 @@ class BackupPluginConfig(Config):
             )
         if self.enabled:
             for target in self.targets:
-                if not target.enabled:
+                # A Linux machine is reached with the Agent's SSH key and its
+                # archive is encrypted with age, like INFRA-01.
+                if not target.enabled or target.url.startswith("ssh://"):
                     continue
                 if not (target.token or target.token_environment_variable):
                     raise ValueError(

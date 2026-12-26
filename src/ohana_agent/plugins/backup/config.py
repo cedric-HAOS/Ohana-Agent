@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+SSH_SCHEME = "ssh://"
+
 
 @dataclass(frozen=True, slots=True)
 class BackupAction:
@@ -17,7 +19,7 @@ class BackupAction:
 
 @dataclass(frozen=True, slots=True)
 class BackupTarget:
-    """One Home Assistant OS backup target."""
+    """One backup target: Home Assistant OS, or a Linux machine over SSH."""
 
     id: str
     label: str
@@ -32,6 +34,10 @@ class BackupTarget:
     timeout: float = 300.0
     remote_retention_count: int = 0
     pre_backup_action: BackupAction | None = None
+
+    @property
+    def is_linux(self) -> bool:
+        return self.url.startswith(SSH_SCHEME)
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,4 +69,7 @@ class BackupConfig:
     temporary_directory: str = "/run/ohana-agent/backup"
     require_tmpfs: bool = True
     chunk_size_bytes: int = 1024 * 1024
+    ssh_binary: str = "/usr/bin/ssh"
+    ssh_identity_file: str = "/etc/ohana-agent/keys/ohana-ssh"
+    ssh_known_hosts_file: str = "/var/lib/ohana-agent/ssh_known_hosts"
     infra_01: InfraBackupConfig = field(default_factory=InfraBackupConfig)

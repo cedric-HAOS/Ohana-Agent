@@ -86,6 +86,28 @@ signalé à l'étape `remote_rotation`, alors que la nouvelle sauvegarde est bie
 publiée. La rétention locale dans HAOS reste indépendante : une seule sauvegarde
 gérée par Ohana y est conservée.
 
+## Machine Linux sans Home Assistant
+
+Une cible dont l'adresse commence par `ssh://` (par exemple
+`ssh://ohana@linky-01.ohana.lan`) est une machine Linux ordinaire. L'Agent s'y
+connecte avec la clé `/etc/ohana-agent/keys/ohana-ssh`. La machine impose à cette clé
+un script qui n'accepte que deux demandes : lire le journal d'une période et rendre
+les réglages. Aucun terminal n'est possible.
+
+- **Sauvegarde :** les réglages sont lus en mémoire, chiffrés avec la clé `age`
+  d'INFRA-01, puis publiés dans `<cible>/<horodatage>_reglages.tar.age` avec leur
+  `.sha256`. Rien n'est écrit en clair sur INFRA-01. Le jeton et le mot de passe
+  Home Assistant de la cible ne servent plus.
+- **Rétention :** elle ne compte que les `.tar.age`. Les anciennes archives Home
+  Assistant (`.tar`) de la même machine ne sont jamais supprimées.
+- **Journal :** `logs.health_check` et `logs.investigate` le reçoivent de l'Agent,
+  comme celui d'INFRA-01. Katsuyu n'a aucun accès à la machine.
+- **Identité de la machine :** retenue à la première connexion dans
+  `/var/lib/ohana-agent/ssh_known_hosts`. Après une réinstallation, l'accès est refusé
+  jusqu'à ce que l'ancienne empreinte en soit retirée.
+
+La mise en place pour LINKY-01 est décrite dans Ohana-House, `docs/LINKY-01`.
+
 ## Garanties
 
 - la sauvegarde complète est créée sur le Home Assistant OS cible ;
@@ -144,7 +166,7 @@ de Vision permet de modifier sans redémarrage :
 
 - l'activation globale et l'activation de chaque cible ;
 - l'adresse HAOS, y compris sous la forme
-  `http://ha-01.ohana.lan:8123` ;
+  `http://ha-01.ohana.lan:8123`, ou `ssh://` pour une machine Linux ;
 - l'heure quotidienne, le délai maximal et la vérification TLS ;
 - le dossier de destination dans iCloud Drive ;
 - les jetons Home Assistant et mots de passe de chiffrement, dans des champs

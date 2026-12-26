@@ -177,8 +177,9 @@ class RcloneStreamUploader:
         *,
         keep_count: int,
         protected_path: str | None = None,
+        suffix: str = ".tar",
     ) -> int:
-        """Keep the newest ``keep_count`` HAOS archives that have their checksum.
+        """Keep the newest ``keep_count`` archives that have their checksum.
 
         An archive without its ``.sha256`` is incomplete: it is never deleted
         and never counted. The archive just published is always kept.
@@ -201,7 +202,7 @@ class RcloneStreamUploader:
             (
                 path
                 for path in paths
-                if path.endswith(".tar") and f"{path}.sha256" in paths
+                if path.endswith(suffix) and f"{path}.sha256" in paths
             ),
             # Names start with the UTC stamp: the last name is the newest backup.
             key=lambda path: path.rsplit("/", 1)[-1],
@@ -214,9 +215,9 @@ class RcloneStreamUploader:
             retained.add(protected)
         deleted = 0
         for path in (item for item in complete if item not in retained):
-            for suffix in ("", ".sha256"):
+            for extension in ("", ".sha256"):
                 result = subprocess.run(
-                    self._base_command("deletefile", f"{remote_root}/{path}{suffix}")
+                    self._base_command("deletefile", f"{remote_root}/{path}{extension}")
                     + ["--log-level", "ERROR"],
                     capture_output=True,
                     text=True,

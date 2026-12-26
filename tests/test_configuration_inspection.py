@@ -22,9 +22,14 @@ def test_http_target_reuses_only_selected_enabled_supervisor(node, enabled):
     config = SimpleNamespace(
         targets=[
             SimpleNamespace(
-                id=target_id, enabled=enabled, url="http://configured.test:8123"
+                id=target_id,
+                enabled=enabled,
+                url="http://configured.test:8123",
+                is_linux=False,
             ),
-            SimpleNamespace(id="unrelated", enabled=True, url="http://other.test"),
+            SimpleNamespace(
+                id="unrelated", enabled=True, url="http://other.test", is_linux=False
+            ),
         ]
     )
     assert configured_http_target(config, node) == (
@@ -113,7 +118,12 @@ def test_supervisor_inspection_uses_only_fixed_get_requests(
         "ohana_agent.tsunade.configuration_inspection.aiohttp.ClientSession", Session
     )
     target = SimpleNamespace(
-        id=target_id, enabled=True, token="secret", url="https://ha", verify_tls=True
+        id=target_id,
+        enabled=True,
+        token="secret",
+        url="https://ha",
+        verify_tls=True,
+        is_linux=False,
     )
     result = asyncio.run(_remote(SimpleNamespace(targets=[target]), node_id))
     assert result["hardware_available"] is False
@@ -180,6 +190,7 @@ def test_missing_zwave_addon_is_not_reported_as_service_failure(
         token="secret",
         url="https://zwave",
         verify_tls=True,
+        is_linux=False,
     )
     result = asyncio.run(_remote(SimpleNamespace(targets=[target]), "zwave-01"))
     assert result["addons"] == []

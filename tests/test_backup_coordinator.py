@@ -55,13 +55,20 @@ class FakeUploader:
         self.prune_deleted = 0
         self.prune_fails = False
         self.tidied: list[str] = []
+        self.suffixes: list[str] = []
 
     def remove_empty_directories(self, remote_root: str) -> None:
         self.tidied.append(remote_root)
 
     def prune_complete_archives(
-        self, remote_root: str, *, keep_count: int, protected_path: str | None = None
+        self,
+        remote_root: str,
+        *,
+        keep_count: int,
+        protected_path: str | None = None,
+        suffix: str = ".tar",
     ) -> int:
+        self.suffixes.append(suffix)
         if self.prune_fails:
             raise RuntimeError("iCloud refused the deletion")
         self.pruned.append((remote_root, keep_count, protected_path))

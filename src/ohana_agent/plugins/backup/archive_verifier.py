@@ -223,7 +223,7 @@ class ArchiveVerifier:
         archives = sorted(
             path
             for path in paths
-            if path.endswith(".tar") and f"{path}.sha256" in paths
+            if path.endswith((".tar", ".tar.age")) and f"{path}.sha256" in paths
         )
         if not archives:
             return None
@@ -237,11 +237,11 @@ class ArchiveVerifier:
             raise RcloneReadError("Le fichier .sha256 est illisible.")
         return Candidate(
             target,
-            path.rsplit("/", 1)[-1].removesuffix(".tar"),
+            path.rsplit("/", 1)[-1].removesuffix(".age").removesuffix(".tar"),
             f"{remote}/{path}",
             None,
             match.group(1),
-            False,
+            path.endswith(".age"),
         )
 
     def _check(self, candidate: Candidate, now: datetime) -> ArchiveCheck:

@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Machine Linux sans Home Assistant (LINKY-01) : une cible de sauvegarde dont l'adresse commence par `ssh://` est lue par SSH, avec une clé limitée à deux demandes. Tsunade analyse son journal système, et ses réglages sont chiffrés avec `age` puis envoyés sur iCloud, avec contrôle d'intégrité et rétention. Les anciennes archives Home Assistant de la machine sont conservées.
+
 ## [1.64.1] — 2026-12-23 — Vision redémarrée seule (par exemple par `ohana vision-access`)
 
 - Vision redémarrée seule (par exemple par `ohana vision-access`) : l'Agent lui renvoie l'infrastructure dès qu'elle répond de nouveau. Vision ne la garde qu'en mémoire et affichait une maison vide jusqu'au renvoi périodique, cinq minutes au plus tard.

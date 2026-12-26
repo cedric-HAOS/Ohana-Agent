@@ -101,7 +101,9 @@ class PreventiveServiceMixin:
             and self.preventive_monitor is not None
             and broker is not None
             and any(
-                target.id == PREVENTIVE_HISTORY_SOURCE and target.enabled
+                target.id == PREVENTIVE_HISTORY_SOURCE
+                and target.enabled
+                and not target.is_linux
                 for target in broker.config.targets
             )
         )

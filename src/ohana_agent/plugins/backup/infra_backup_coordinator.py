@@ -24,7 +24,10 @@ from ohana_agent.plugins.backup.authorizations import (
     export_authorizations,
 )
 from ohana_agent.plugins.backup.config import BackupConfig
-from ohana_agent.plugins.backup.coordinator import BackupExecutionError
+from ohana_agent.plugins.backup.coordinator import (
+    BackupExecutionError,
+    age_recipient,
+)
 from ohana_agent.plugins.backup.rclone_uploader import RcloneStreamUploader
 
 INFRA_SOURCES = (
@@ -194,20 +197,7 @@ class InfraBackupCoordinator:
         return self._age_recipient()
 
     def _age_recipient(self) -> str:
-        recipient_path = Path(self._infra.age_recipient_file)
-        try:
-            recipient = recipient_path.read_text(encoding="utf-8").strip()
-        except OSError:
-            # Temporary compatibility with pre-managed configurations.
-            recipient = str(self._infra.age_recipient or "").strip()
-        if not recipient:
-            raise BackupExecutionError(
-                "encryption",
-                f"Age public recipient is unavailable: {recipient_path}.",
-            )
-        if not recipient.startswith("age1"):
-            raise BackupExecutionError("encryption", "Age public recipient is invalid.")
-        return recipient
+        return age_recipient(self._infra)
 
     def _upload_recovery_identity(self) -> None:
         identity = Path(self._infra.age_identity_file)
